@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Connection test</title>
+  <style>
+    :root {
+      --bg: #fbf7f4;
+      --text: #2b2230;
+      --muted: #5c5163;
+      --accent: #6b2f6f;
+      --line: #d9ccd6;
+      --pass-bg: #e3f3e6;
+      --pass-text: #1d5a2b;
+      --fail-bg: #fbe4e4;
+      --fail-text: #8a1c1c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 1rem;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 1.0625rem;
+      line-height: 1.5;
+      background: var(--bg);
+      color: var(--text);
+    }
+    main { max-width: 32rem; margin: 0 auto; }
+    nav { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.25rem; }
+    nav button {
+      flex: 1 1 auto;
+      min-height: 2.75rem;
+      padding: 0.5rem 0.75rem;
+      border: 1px solid var(--line);
+      border-radius: 0.5rem;
+      background: #fff;
+      color: var(--text);
+      font: inherit;
+      font-size: 0.9375rem;
+      cursor: pointer;
+    }
+    nav button[aria-pressed="true"] {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: #fff;
+      font-weight: 600;
+    }
+    h1 { font-size: 1.5rem; margin: 0 0 0.75rem; }
+    p { margin: 0 0 1rem; }
+    .muted { color: var(--muted); }
+    fieldset { border: 1px solid var(--line); border-radius: 0.75rem; padding: 0.75rem 1rem 1rem; margin: 0 0 1rem; background: #fff; }
+    legend { font-weight: 600; padding: 0 0.25rem; }
+    label { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; cursor: pointer; }
+    input[type="radio"] { width: 1.25rem; height: 1.25rem; accent-color: var(--accent); margin: 0; }
+    #run {
+      width: 100%;
+      min-height: 3rem;
+      border: 0;
+      border-radius: 0.75rem;
+      background: var(--accent);
+      color: #fff;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    #run:disabled { opacity: 0.6; cursor: wait; }
+    button:focus-visible, input:focus-visible { outline: 3px solid #e0a43a; outline-offset: 2px; }
+    #notice { min-height: 1.5rem; margin: 0.75rem 0; font-weight: 600; }
+    ul { list-style: none; padding: 0; margin: 0 0 1rem; }
+    li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.75rem 1rem; margin-bottom: 0.5rem; border: 1px solid var(--line); border-radius: 0.75rem; background: #fff; }
+    .status { text-align: right; }
+    .status[data-state="pass"] { color: var(--pass-text); background: var(--pass-bg); padding: 0.125rem 0.5rem; border-radius: 0.375rem; font-weight: 600; }
+    .status[data-state="fail"] { color: var(--fail-text); background: var(--fail-bg); padding: 0.125rem 0.5rem; border-radius: 0.375rem; font-weight: 600; }
+    #summary { font-weight: 600; }
+    @media (min-width: 40rem) {
+      body { padding: 2rem; }
+      nav button { flex: 0 1 auto; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <nav aria-label="Language">
+      <button type="button" data-lang="en" lang="en">English</button>
+      <button type="button" data-lang="tr" lang="tr">Türkçe</button>
+      <button type="button" data-lang="id" lang="id">Bahasa Indonesia</button>
+    </nav>
+
+    <h1 data-text="title"></h1>
+    <p data-text="intro"></p>
+    <p class="muted" data-text="steps"></p>
+
+    <form id="test-form" novalidate>
+      <fieldset>
+        <legend data-text="country"></legend>
+        <label><input type="radio" name="country" value="Turkey"> <span data-text="turkey"></span></label>
+        <label><input type="radio" name="country" value="Indonesia"> <span data-text="indonesia"></span></label>
+        <label><input type="radio" name="country" value="Canada"> <span data-text="canada"></span></label>
+        <label><input type="radio" name="country" value="Other"> <span data-text="other"></span></label>
+      </fieldset>
+      <button type="submit" id="run" data-text="run"></button>
+    </form>
+
+    <p id="notice" role="alert"></p>
+
+    <ul aria-live="polite">
+      <li><span data-text="read"></span> <span class="status" id="read-status"></span></li>
+      <li><span data-text="write"></span> <span class="status" id="write-status"></span></li>
+    </ul>
+    <p id="summary" aria-live="polite"></p>
+  </main>
+
+  <script>
+    const WEB_APP_URL = '';
+    const TIMEOUT_MS = 15000;
+    const LANGS = ['en', 'tr', 'id'];
+
+    const TEXT = {
+      en: {
+        title: 'Connection test',
+        intro: 'This checks whether the guild site can reach our Google script from where you are. It takes a few seconds. We don’t collect your name or any personal details.',
+        steps: 'Please turn off any VPN first. If you can, run the test once on Wi-Fi and once on mobile data.',
+        country: 'Where are you?',
+        turkey: 'Turkey',
+        indonesia: 'Indonesia',
+        canada: 'Canada',
+        other: 'Other',
+        run: 'Run test',
+        running: 'Testing…',
+        read: 'Read test',
+        write: 'Write test',
+        waiting: 'Not run yet',
+        checking: 'Checking…',
+        pass: '✓ Passed',
+        fail: '✗ Failed',
+        timeout: 'no reply after 15 seconds',
+        network: 'could not connect',
+        unexpected: 'unexpected reply',
+        pickCountry: 'Choose a country first.',
+        notSet: 'This test isn’t set up yet. Please tell guild leadership.',
+        allPass: 'All done, thank you! Please tell guild leadership in game that it passed.',
+        someFail: 'Thank you! Please tell guild leadership in game which test failed.'
+      },
+      tr: {
+        title: 'Bağlantı testi',
+        intro: 'Bu test, lonca sitesinin bulunduğunuz yerden Google betiğimize ulaşıp ulaşamadığını kontrol eder. Birkaç saniye sürer. Adınızı veya herhangi bir kişisel bilginizi toplamıyoruz.',
+        steps: 'Lütfen önce varsa VPN’i kapatın. Mümkünse testi bir kez Wi-Fi ile, bir kez de mobil veriyle yapın.',
+        country: 'Neredesiniz?',
+        turkey: 'Türkiye',
+        indonesia: 'Endonezya',
+        canada: 'Kanada',
+        other: 'Diğer',
+        run: 'Testi başlat',
+        running: 'Test ediliyor…',
+        read: 'Okuma testi',
+        write: 'Yazma testi',
+        waiting: 'Henüz yapılmadı',
+        checking: 'Kontrol ediliyor…',
+        pass: '✓ Başarılı',
+        fail: '✗ Başarısız',
+        timeout: '15 saniye içinde yanıt gelmedi',
+        network: 'bağlanılamadı',
+        unexpected: 'beklenmeyen yanıt',
+        pickCountry: 'Önce bir ülke seçin.',
+        notSet: 'Bu test henüz hazır değil. Lütfen lonca yöneticilerine haber verin.',
+        allPass: 'Hepsi tamam, teşekkürler! Lütfen oyunda lonca yöneticilerine testin başarılı olduğunu söyleyin.',
+        someFail: 'Teşekkürler! Lütfen oyunda lonca yöneticilerine hangi testin başarısız olduğunu söyleyin.'
+      },
+      id: {
+        title: 'Tes koneksi',
+        intro: 'Tes ini memeriksa apakah situs guild bisa terhubung ke skrip Google kami dari tempatmu. Hanya butuh beberapa detik. Kami tidak mengumpulkan namamu atau data pribadi apa pun.',
+        steps: 'Matikan VPN dulu jika ada. Jika bisa, jalankan tes sekali dengan Wi-Fi dan sekali dengan data seluler.',
+        country: 'Kamu berada di mana?',
+        turkey: 'Turki',
+        indonesia: 'Indonesia',
+        canada: 'Kanada',
+        other: 'Lainnya',
+        run: 'Mulai tes',
+        running: 'Sedang menguji…',
+        read: 'Tes baca',
+        write: 'Tes tulis',
+        waiting: 'Belum dijalankan',
+        checking: 'Memeriksa…',
+        pass: '✓ Berhasil',
+        fail: '✗ Gagal',
+        timeout: 'tidak ada balasan setelah 15 detik',
+        network: 'tidak bisa terhubung',
+        unexpected: 'balasan tidak sesuai',
+        pickCountry: 'Pilih negara dulu.',
+        notSet: 'Tes ini belum siap. Tolong beri tahu pengurus guild.',
+        allPass: 'Selesai, terima kasih! Tolong beri tahu pengurus guild di dalam game bahwa tesnya berhasil.',
+        someFail: 'Terima kasih! Tolong beri tahu pengurus guild di dalam game tes mana yang gagal.'
+      }
+    };
+
+    const state = { lang: 'en', read: null, write: null, notice: '', summary: '', running: false };
+
+    function t(key) {
+      return (TEXT[state.lang] && TEXT[state.lang][key]) || TEXT.en[key] || '';
+    }
+
+    function readSavedLang() {
+      try { return localStorage.getItem('lang'); } catch (error) { return null; }
+    }
+
+    function saveLang(lang) {
+      try { localStorage.setItem('lang', lang); } catch (error) {}
+    }
+
+    function pickStartLang() {
+      const fromLink = new URLSearchParams(location.search).get('lang');
+      if (LANGS.includes(fromLink)) return fromLink;
+      const saved = readSavedLang();
+      if (LANGS.includes(saved)) return saved;
+      const browser = (navigator.languages || [navigator.language || ''])
+        .map(code => String(code).slice(0, 2).toLowerCase())
+        .find(code => LANGS.includes(code));
+      return browser || 'en';
+    }
+
+    function describe(result) {
+      if (result === null) return t('waiting');
+      if (result === 'checking') return t('checking');
+      if (result.ok) return t('pass');
+      return `${t('fail')}: ${t(result.reason)}`;
+    }
+
+    function stateOf(result) {
+      if (result === null || result === 'checking') return '';
+      return result.ok ? 'pass' : 'fail';
+    }
+
+    function render() {
+      document.documentElement.lang = state.lang;
+      document.title = t('title');
+      document.querySelectorAll('[data-text]').forEach(el => { el.textContent = t(el.dataset.text); });
+      document.querySelectorAll('[data-lang]').forEach(button => {
+        button.setAttribute('aria-pressed', String(button.dataset.lang === state.lang));
+      });
+      const run = document.getElementById('run');
+      run.disabled = state.running;
+      run.textContent = state.running ? t('running') : t('run');
+      [['read', 'read-status'], ['write', 'write-status']].forEach(([key, id]) => {
+        const el = document.getElementById(id);
+        el.textContent = describe(state[key]);
+        el.dataset.state = stateOf(state[key]);
+      });
+      document.getElementById('notice').textContent = state.notice ? t(state.notice) : '';
+      document.getElementById('summary').textContent = state.summary ? t(state.summary) : '';
+    }
+
+    async function callScript(options, expectedTest) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+      try {
+        const response = await fetch(options.url, {
+          method: options.method,
+          body: options.body,
+          headers: options.body ? { 'Content-Type': 'text/plain;charset=utf-8' } : undefined,
+          redirect: 'follow',
+          cache: 'no-store',
+          signal: controller.signal
+        });
+        const text = await response.text();
+        let data = null;
+        try { data = JSON.parse(text); } catch (error) {}
+        if (response.ok && data && data.ok === true && data.service === 'petty-poison' && data.test === expectedTest) {
+          return { ok: true };
+        }
+        return { ok: false, reason: 'unexpected' };
+      } catch (error) {
+        return { ok: false, reason: error.name === 'AbortError' ? 'timeout' : 'network' };
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    async function runTest(event) {
+      event.preventDefault();
+      if (state.running) return;
+      const picked = document.querySelector('input[name="country"]:checked');
+      state.summary = '';
+      if (!WEB_APP_URL) { state.notice = 'notSet'; render(); return; }
+      if (!picked) { state.notice = 'pickCountry'; render(); return; }
+
+      state.notice = '';
+      state.running = true;
+      state.read = 'checking';
+      state.write = null;
+      render();
+
+      state.read = await callScript({ url: `${WEB_APP_URL}?t=${Date.now()}`, method: 'GET' }, 'read');
+      state.write = 'checking';
+      render();
+
+      state.write = await callScript({
+        url: WEB_APP_URL,
+        method: 'POST',
+        body: JSON.stringify({ action: 'connectionTest', country: picked.value, read: state.read.ok ? 'pass' : 'fail' })
+      }, 'write');
+
+      state.running = false;
+      state.summary = state.read.ok && state.write.ok ? 'allPass' : 'someFail';
+      render();
+    }
+
+    document.querySelectorAll('[data-lang]').forEach(button => {
+      button.addEventListener('click', () => {
+        state.lang = button.dataset.lang;
+        saveLang(state.lang);
+        render();
+      });
+    });
+    document.getElementById('test-form').addEventListener('submit', runTest);
+
+    state.lang = pickStartLang();
+    render();
+  </script>
+</body>
+</html>

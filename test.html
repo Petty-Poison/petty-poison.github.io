@@ -5,94 +5,23 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>Connection test</title>
+  <script src="js/theme.js"></script>
+  <link rel="stylesheet" href="css/site.css">
   <style>
-    :root {
-      color-scheme: dark;
-      --bg: #11001C;
-      --surface: #1A0129;
-      --card: #220135;
-      --line: #3A025B;
-      --accent: #520380;
-      --accent-light: #C79BEA;
-      --text: #F4ECFA;
-      --muted: #CDB8DD;
-      --focus: #F2B84B;
-      --pass-bg: #0E3B25;
-      --pass-text: #A8EDC0;
-      --fail-bg: #4A0F1F;
-      --fail-text: #FFB8C2;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      padding: 1rem;
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      font-size: 1.0625rem;
-      line-height: 1.5;
-      background: var(--bg);
-      color: var(--text);
-    }
-    main { max-width: 32rem; margin: 0 auto; }
-    nav { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.25rem; }
-    nav button {
-      flex: 1 1 auto;
-      min-height: 2.75rem;
-      padding: 0.5rem 0.75rem;
-      border: 1px solid var(--line);
-      border-radius: 0.5rem;
-      background: var(--surface);
-      color: var(--text);
-      font: inherit;
-      font-size: 0.9375rem;
-      cursor: pointer;
-    }
-    nav button[aria-pressed="true"] {
-      border: 2px solid var(--accent-light);
-      background: var(--accent);
-      color: #fff;
-      font-weight: 700;
-    }
-    h1 { font-size: 1.5rem; margin: 0 0 0.75rem; }
-    p { margin: 0 0 1rem; }
-    .muted { color: var(--muted); }
-    h1 { color: var(--accent-light); }
-    fieldset { border: 1px solid var(--line); border-radius: 0.75rem; padding: 0.75rem 1rem 1rem; margin: 0 0 1rem; background: var(--card); }
-    legend { font-weight: 600; padding: 0 0.25rem; }
-    label { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; cursor: pointer; }
-    input[type="radio"] { width: 1.25rem; height: 1.25rem; accent-color: var(--accent-light); margin: 0; }
-    #run {
-      width: 100%;
-      min-height: 3rem;
-      border: 2px solid var(--accent-light);
-      border-radius: 0.75rem;
-      background: var(--accent);
-      color: #fff;
-      font: inherit;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    #run:disabled { opacity: 0.6; cursor: wait; }
-    button:focus-visible, input:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-    #notice { min-height: 1.5rem; margin: 0.75rem 0; font-weight: 600; }
-    ul { list-style: none; padding: 0; margin: 0 0 1rem; }
-    li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.75rem 1rem; margin-bottom: 0.5rem; border: 1px solid var(--line); border-radius: 0.75rem; background: var(--card); }
-    .status { text-align: right; }
-    .status[data-state="pass"] { color: var(--pass-text); background: var(--pass-bg); padding: 0.125rem 0.5rem; border-radius: 0.375rem; font-weight: 600; }
-    .status[data-state="fail"] { color: var(--fail-text); background: var(--fail-bg); padding: 0.125rem 0.5rem; border-radius: 0.375rem; font-weight: 600; }
+    .results { list-style: none; padding: 0; margin: 0 0 1rem; }
+    .results li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.75rem 1rem; margin-bottom: 0.5rem; border: 1px solid var(--line); border-radius: 0.75rem; background: var(--card); }
+    .results .status { text-align: right; }
     #summary { font-weight: 600; }
-    @media (min-width: 40rem) {
-      body { padding: 2rem; }
-      nav button { flex: 0 1 auto; }
-    }
   </style>
 </head>
 <body>
   <main>
-    <nav aria-label="Language">
+    <nav class="lang-switch" aria-label="Language">
       <button type="button" data-lang="en" lang="en">English</button>
       <button type="button" data-lang="tr" lang="tr">Türkçe</button>
       <button type="button" data-lang="id" lang="id">Bahasa Indonesia</button>
     </nav>
+    <button type="button" id="theme" class="theme-toggle"></button>
 
     <h1 data-text="title"></h1>
     <p data-text="intro"></p>
@@ -106,12 +35,12 @@
         <label><input type="radio" name="country" value="Canada"> <span data-text="canada"></span></label>
         <label><input type="radio" name="country" value="Other"> <span data-text="other"></span></label>
       </fieldset>
-      <button type="submit" id="run" data-text="run"></button>
+      <button type="submit" id="run" class="button-primary" data-text="run"></button>
     </form>
 
-    <p id="notice" role="alert"></p>
+    <p id="notice" class="notice" role="alert"></p>
 
-    <ul aria-live="polite">
+    <ul class="results" aria-live="polite">
       <li><span data-text="read"></span> <span class="status" id="read-status"></span></li>
       <li><span data-text="write"></span> <span class="status" id="write-status"></span></li>
     </ul>
@@ -126,6 +55,8 @@
     const TEXT = {
       en: {
         title: 'Connection test',
+        toLight: '☀ Light mode',
+        toDark: '☾ Dark mode',
         intro: 'This checks whether the guild site can reach our Google script from where you are. It takes a few seconds. We don’t collect your name or any personal details.',
         steps: 'Please turn off any VPN first. If you can, run the test once on Wi-Fi and once on mobile data.',
         country: 'Where are you?',
@@ -145,12 +76,14 @@
         network: 'could not connect',
         unexpected: 'unexpected reply',
         pickCountry: 'Choose a country first.',
-        notSet: 'This test isn’t set up yet. Please tell guild leadership.',
-        allPass: 'All done, thank you! Please tell guild leadership in game that it passed.',
-        someFail: 'Thank you! Please tell guild leadership in game which test failed.'
+        notSet: 'This test isn’t set up yet. Please tell PistilWhip.',
+        saved: 'All done, thank you! Your result was saved.',
+        notSaved: 'Your result couldn’t be saved. Please tell PistilWhip in game which test failed.'
       },
       tr: {
         title: 'Bağlantı testi',
+        toLight: '☀ Açık tema',
+        toDark: '☾ Koyu tema',
         intro: 'Bu test, lonca sitesinin bulunduğunuz yerden Google betiğimize ulaşıp ulaşamadığını kontrol eder. Birkaç saniye sürer. Adınızı veya herhangi bir kişisel bilginizi toplamıyoruz.',
         steps: 'Lütfen önce varsa VPN’i kapatın. Mümkünse testi bir kez Wi-Fi ile, bir kez de mobil veriyle yapın.',
         country: 'Neredesiniz?',
@@ -170,12 +103,14 @@
         network: 'bağlanılamadı',
         unexpected: 'beklenmeyen yanıt',
         pickCountry: 'Önce bir ülke seçin.',
-        notSet: 'Bu test henüz hazır değil. Lütfen lonca yöneticilerine haber verin.',
-        allPass: 'Hepsi tamam, teşekkürler! Lütfen oyunda lonca yöneticilerine testin başarılı olduğunu söyleyin.',
-        someFail: 'Teşekkürler! Lütfen oyunda lonca yöneticilerine hangi testin başarısız olduğunu söyleyin.'
+        notSet: 'Bu test henüz hazır değil. Lütfen PistilWhip’e haber verin.',
+        saved: 'Hepsi tamam, teşekkürler! Sonucunuz kaydedildi.',
+        notSaved: 'Sonucunuz kaydedilemedi. Lütfen oyunda PistilWhip’e hangi testin başarısız olduğunu söyleyin.'
       },
       id: {
         title: 'Tes koneksi',
+        toLight: '☀ Mode terang',
+        toDark: '☾ Mode gelap',
         intro: 'Tes ini memeriksa apakah situs guild bisa terhubung ke skrip Google kami dari tempatmu. Hanya butuh beberapa detik. Kami tidak mengumpulkan namamu atau data pribadi apa pun.',
         steps: 'Matikan VPN dulu jika ada. Jika bisa, jalankan tes sekali dengan Wi-Fi dan sekali dengan data seluler.',
         country: 'Kamu berada di mana?',
@@ -195,9 +130,9 @@
         network: 'tidak bisa terhubung',
         unexpected: 'balasan tidak sesuai',
         pickCountry: 'Pilih negara dulu.',
-        notSet: 'Tes ini belum siap. Tolong beri tahu pengurus guild.',
-        allPass: 'Selesai, terima kasih! Tolong beri tahu pengurus guild di dalam game bahwa tesnya berhasil.',
-        someFail: 'Terima kasih! Tolong beri tahu pengurus guild di dalam game tes mana yang gagal.'
+        notSet: 'Tes ini belum siap. Tolong beri tahu PistilWhip.',
+        saved: 'Selesai, terima kasih! Hasilmu sudah tersimpan.',
+        notSaved: 'Hasilmu tidak bisa disimpan. Tolong beri tahu PistilWhip di dalam game tes mana yang gagal.'
       }
     };
 
@@ -245,6 +180,7 @@
       document.querySelectorAll('[data-lang]').forEach(button => {
         button.setAttribute('aria-pressed', String(button.dataset.lang === state.lang));
       });
+      document.getElementById('theme').textContent = siteTheme.current() === 'light' ? t('toDark') : t('toLight');
       const run = document.getElementById('run');
       run.disabled = state.running;
       run.textContent = state.running ? t('running') : t('run');
@@ -308,7 +244,7 @@
       }, 'write');
 
       state.running = false;
-      state.summary = state.read.ok && state.write.ok ? 'allPass' : 'someFail';
+      state.summary = state.write.ok ? 'saved' : 'notSaved';
       render();
     }
 
@@ -320,6 +256,11 @@
       });
     });
     document.getElementById('test-form').addEventListener('submit', runTest);
+    document.getElementById('theme').addEventListener('click', () => {
+      siteTheme.toggle();
+      render();
+    });
+    siteTheme.onSystemChange(render);
 
     state.lang = pickStartLang();
     render();

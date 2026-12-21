@@ -7,12 +7,25 @@
   const state = { lang: 'en', query: '', floristQuery: '', tab: 'keep', openGroups: { available: true } };
 
   const NAV = [
-    ['index.html', 'home', 'navHome'],
-    ['board.html', 'board', 'navBoard'],
-    ['florists.html', 'florists', 'navFlorists'],
-    ['news.html', 'news', 'navNews'],
-    ['more.html', 'more', 'navMore']
+    ['index.html', 'home', 'navHome', '⌂'],
+    ['board.html', 'board', 'navBoard', '♛'],
+    ['florists.html', 'florists', 'navFlorists', '✿'],
+    ['news.html', 'news', 'navNews', '✦'],
+    ['more.html', 'more', 'navMore', '☰']
   ];
+  const FLASK = `<svg class="crest" viewBox="0 0 120 130" aria-hidden="true" focusable="false">
+    <circle cx="44" cy="12" r="5" fill="#C99BE6"/>
+    <circle cx="72" cy="13" r="10" fill="#C99BE6"/><circle cx="72" cy="13" r="4.5" fill="#E4C9F3"/>
+    <circle cx="86" cy="30" r="4" fill="#C99BE6"/>
+    <circle cx="54" cy="32" r="9" fill="#C99BE6"/><circle cx="51" cy="30" r="3.5" fill="#E4C9F3"/>
+    <path d="M46 40h28a6 6 0 0 1 0 12h-1v14c17 5 27 19 27 34 0 19-17 30-40 30s-40-11-40-30c0-15 10-29 27-34V52h-1a6 6 0 0 1 0-12z" fill="#B07CD6"/>
+    <rect x="49" y="43" width="22" height="5" rx="2.5" fill="#F3E6FA"/>
+    <path d="M53 54h14v15c15 4 25 16 25 30 0 16-14 25-32 25s-32-9-32-25c0-14 10-26 25-30z" fill="#D2ABEC"/>
+    <path d="M60 80c-13 0-21 8-21 18 0 6 3 10 8 12v8h26v-8c5-2 8-6 8-12 0-10-8-18-21-18z" fill="#FFFFFF"/>
+    <circle cx="51" cy="97" r="6" fill="#9DB3C6"/><circle cx="69" cy="97" r="6" fill="#9DB3C6"/>
+    <path d="M60 104l3 5h-6z" fill="#9DB3C6"/>
+    <rect x="54" y="113" width="4" height="7" rx="1" fill="#9DB3C6"/><rect x="62" y="113" width="4" height="7" rx="1" fill="#9DB3C6"/>
+  </svg>`;
   const NAV_GROUP = { flower: 'home', requirements: 'more', update: 'more', contact: 'more' };
   const RESULTS = {
     keep: ['chip-keep', 'resKeep'],
@@ -202,19 +215,6 @@
     box.innerHTML = shown + more;
   }
 
-  function homeTiles() {
-    const flowers = DATA.flowers.filter(flower => flower.points >= CONFIG.rerollBelow);
-    return `<div class="tiles">${['keep', 'reroll'].map(id => {
-      const n = flowers.filter(flower => flower.result === id).length;
-      const key = id === 'keep' ? 'tileKeep' : 'tileReroll';
-      return `
-      <a class="card tile result-${id}" href="board.html#${id}">
-        <span class="tile-count">${n}</span>
-        <span class="tile-label">${esc(t(n === 1 ? key + 'One' : key))}</span>
-      </a>`;
-    }).join('')}</div>`;
-  }
-
   function competitionInfo(now) {
     const day = 864e5;
     const start = new Date(now);
@@ -239,38 +239,55 @@
     return { running, when: t(running ? 'compEnds' : 'compStarts', { day: dayName, time }), left };
   }
 
-  function weekStrip() {
+  function compCard() {
     const info = competitionInfo(new Date());
     const pinned = DATA.announcements
       .filter(item => item.pinned)
       .sort((a, b) => b.date.localeCompare(a.date))[0];
     const note = pinned ? `
-        <details class="week-pinned">
+        <details class="comp-pinned">
           <summary><span aria-hidden="true">📌</span> <span class="pinned-text">${esc(announcementText(pinned))}</span></summary>
           <p class="muted small">${esc(formatDate(pinned.date))} · <a href="news.html">${esc(t('newsTitle'))} →</a></p>
         </details>` : '';
+    const goals = [
+      t('goalComp', { points: number(CONFIG.competitionPoints), quests: CONFIG.competitionQuests }),
+      t('goalReroll', { n: CONFIG.rerollBelow })
+    ];
     return `
-      <section class="week-strip${info.running ? ' is-running' : ''}" aria-label="${esc(t('weekLabel'))}">
-        <p class="week-eyebrow"><span aria-hidden="true">.⋆❀° </span>${esc(t('weekLabel'))}</p>
-        <p class="week-when"><strong>${esc(info.when)}</strong> <span class="week-left">· ${esc(info.left)}</span></p>${note}
+      <section class="card comp-card" aria-label="${esc(t('boardTitle'))}">
+        <p class="comp-when"><strong>${esc(info.when)}</strong> <span class="pill">${esc(info.left)}</span></p>
+        <ul class="goals">${goals.map(goal => `<li><span aria-hidden="true">✿</span><span>${rich(goal)}</span></li>`).join('')}</ul>
+        <a href="requirements.html">${esc(t('allRequirements'))}</a>${note}
       </section>`;
   }
 
+  function toolGrid() {
+    const tools = [
+      ['board.html#keep', '♛', 'navBoard'],
+      ['board.html#reroll', '↻', 'toolReroll'],
+      ['florists.html', '✿', 'navFlorists'],
+      ['update.html', '✎', 'updateFlowers']
+    ];
+    return `<nav class="tool-grid" aria-label="${esc(t('toolsLabel'))}">${tools.map(([href, icon, key]) => `
+      <a class="card tool" href="${href}"><span class="tool-icon" aria-hidden="true">${icon}</span><span>${esc(t(key))}</span></a>`).join('')}
+    </nav>`;
+  }
 
   function renderHome(main) {
     main.innerHTML = `
-      ${weekStrip()}
-      <div class="card home-search">
-        <h1 class="home-title"><label for="flower-search">${esc(t('homeTitle'))}</label></h1>
+      <section class="hero">
+        ${FLASK}
+        <h1 class="hero-name" translate="no">Petty Poison</h1>
+        <p class="hero-orn" aria-hidden="true">.⋆❀°⋆.</p>
+      </section>
+      ${compCard()}
+      <div class="search-block">
+        <label class="field-label" for="flower-search">${esc(t('homeTitle'))}</label>
         <input type="search" id="flower-search" autocomplete="off" spellcheck="false" placeholder="${esc(t('searchPlaceholder'))}">
-        ${updatedLine()}
       </div>
       <div id="search-results" class="search-results" aria-live="polite"></div>
-      ${homeTiles()}
-      <div class="home-actions">
-        <a class="button-secondary" href="update.html">${esc(t('updateFlowers'))}</a>
-        <a href="requirements.html">${esc(t('requirementsLink'))}</a>
-      </div>`;
+      ${toolGrid()}
+      <p class="muted small">${esc(t('dataUpdated', { date: formatDate(DATA.updated) }))}</p>`;
     const input = document.getElementById('flower-search');
     input.value = state.query;
     input.addEventListener('input', () => {
@@ -417,7 +434,7 @@
       <ol class="top-flowers">
         ${florist.top.map(flower => `
           <li>
-            <span translate="no">${esc(flower.name)}</span>
+            <span translate="no">${esc(localName(DATA.flowers.find(item => item.name === flower.name) || flower))}</span>
             <span class="muted">${flower.bonus ? `🎀+${flower.bonus} → ` : ''}${esc(t('pts', { n: flower.points }))}</span>
             ${flower.favorite ? `<span class="tag">🥰 ${esc(t('favorite'))}</span>` : ''}
           </li>`).join('')}
@@ -575,7 +592,7 @@
     const header = document.getElementById('site-header');
     header.innerHTML = `
       <div class="brand-row">
-        <a class="brand" href="index.html" translate="no">Petty Poison</a>
+        ${PAGE === 'home' ? '' : '<a class="brand" href="index.html" translate="no">Petty Poison</a>'}
         <div class="header-tools">
           <div class="lang-compact" role="group" id="lang-switch">
             ${CONFIG.languages.map(([code, label]) => `<button type="button" data-lang="${code}" lang="${code}" aria-label="${esc(label)}" title="${esc(label)}">${code.toUpperCase()}</button>`).join('')}
@@ -596,8 +613,8 @@
   function buildNav() {
     const nav = document.getElementById('site-nav');
     const current = NAV_GROUP[PAGE] || PAGE;
-    nav.innerHTML = NAV.map(([href, id, key]) =>
-      `<a href="${href}" data-nav="${id}"${id === current ? ' aria-current="page"' : ''} data-text="${key}"></a>`).join('');
+    nav.innerHTML = NAV.map(([href, id, key, icon]) =>
+      `<a href="${href}" data-nav="${id}"${id === current ? ' aria-current="page"' : ''}><span class="nav-icon" aria-hidden="true">${icon}</span><span data-text="${key}"></span></a>`).join('');
   }
 
   function updateChrome() {

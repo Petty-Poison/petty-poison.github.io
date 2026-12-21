@@ -3,15 +3,20 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Guild test page</title>
-  <style>
-    body { font-family: system-ui, sans-serif; max-width: 30rem; margin: 3rem auto; padding: 0 1rem; line-height: 1.6; }
-  </style>
+  <title>Petty Poison</title>
+  <script src="js/theme.js"></script>
+  <link rel="stylesheet" href="css/site.css">
 </head>
-<body>
-  <h1>🌸 Hello!</h1>
-  <p>If you can see this page, the test worked.</p>
-  <p lang="tr">Bu sayfayı görebiliyorsanız test başarılı.</p>
-  <p lang="id">Jika Anda bisa melihat halaman ini, tesnya berhasil.</p>
+<body class="has-nav" data-page="home">
+  <a class="skip-link" href="#main" data-text="skip"></a>
+  <header class="site-header" id="site-header"></header>
+  <nav class="site-nav" id="site-nav"></nav>
+  <main class="site-main" id="main" tabindex="-1"></main>
+  <script src="js/config.js"></script>
+  <script src="js/text-en.js"></script>
+  <script src="js/text-tr.js"></script>
+  <script src="js/text-id.js"></script>
+  <script src="data/sample.js"></script>
+  <script src="js/app.js"></script>
 </body>
 </html>

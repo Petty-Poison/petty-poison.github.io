@@ -11,6 +11,8 @@
   }
 
   var saved = readSaved();
+  var linked = new URLSearchParams(location.search).get('theme');
+  if (linked === 'light' || linked === 'dark') saved = linked;
   root.dataset.theme = saved === 'light' || saved === 'dark' ? saved : systemTheme();
 
   window.siteTheme = {

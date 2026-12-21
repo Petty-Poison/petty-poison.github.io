@@ -1,0 +1,632 @@
+(function () {
+  const CONFIG = window.SITE_CONFIG;
+  const TEXT = window.SITE_TEXT;
+  const DATA = window.SITE_DATA;
+  const LANGS = CONFIG.languages.map(item => item[0]);
+  const PAGE = document.body.dataset.page;
+  const state = { lang: 'en', query: '', floristQuery: '', tab: 'keep', openGroups: { available: true } };
+
+  const NAV = [
+    ['index.html', 'home', 'navHome'],
+    ['board.html', 'board', 'navBoard'],
+    ['florists.html', 'florists', 'navFlorists'],
+    ['news.html', 'news', 'navNews'],
+    ['more.html', 'more', 'navMore']
+  ];
+  const NAV_GROUP = { flower: 'home', requirements: 'more', update: 'more', contact: 'more' };
+  const RESULTS = {
+    keep: ['chip-keep', 'resKeep'],
+    reroll: ['chip-reroll', 'resReroll'],
+    chat: ['chip-neutral', 'resChat']
+  };
+
+  function readSaved(key) {
+    try { return localStorage.getItem(key); } catch (error) { return null; }
+  }
+
+  function save(key, value) {
+    try { localStorage.setItem(key, value); } catch (error) {}
+  }
+
+  function pickLang() {
+    const fromLink = new URLSearchParams(location.search).get('lang');
+    if (LANGS.includes(fromLink)) {
+      save('lang', fromLink);
+      return fromLink;
+    }
+    const saved = readSaved('lang');
+    if (LANGS.includes(saved)) return saved;
+    const browser = (navigator.languages || [navigator.language || ''])
+      .map(code => String(code).slice(0, 2).toLowerCase())
+      .find(code => LANGS.includes(code));
+    return browser || 'en';
+  }
+
+  function t(key, vars) {
+    const own = TEXT[state.lang] && TEXT[state.lang][key];
+    let text = own != null ? own : (TEXT.en[key] != null ? TEXT.en[key] : key);
+    if (vars) text = text.replace(/\{(\w+)\}/g, (match, name) => (vars[name] != null ? vars[name] : match));
+    return text;
+  }
+
+  function esc(value) {
+    return String(value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function rich(text) {
+    return esc(text).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  }
+
+  function keep(name) {
+    return `<span translate="no">${esc(name)}</span>`;
+  }
+
+  function number(value) {
+    return new Intl.NumberFormat(CONFIG.locales[state.lang]).format(value);
+  }
+
+  function formatDate(iso) {
+    const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(iso);
+    return new Intl.DateTimeFormat(CONFIG.locales[state.lang], {
+      day: 'numeric', month: 'long', year: 'numeric', timeZone: dateOnly ? 'UTC' : undefined
+    }).format(new Date(iso));
+  }
+
+  function formatDateTime(iso) {
+    return new Intl.DateTimeFormat(CONFIG.locales[state.lang], {
+      day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'UTC', timeZoneName: 'short'
+    }).format(new Date(iso));
+  }
+
+  function fold(value) {
+    return String(value || '')
+      .replace(/[İIı]/g, 'i')
+      .toLowerCase()
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[’‘]/g, "'")
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function localName(flower) {
+    return (state.lang !== 'en' && flower[state.lang]) || flower.name;
+  }
+
+  function flowerLink(flower) {
+    return `flower.html?name=${encodeURIComponent(flower.name)}`;
+  }
+
+  function chip(result) {
+    const [cls, key] = RESULTS[result] || RESULTS.chat;
+    return `<span class="chip ${cls}">${esc(t(key))}</span>`;
+  }
+
+  function nameList(names) {
+    return names.map(keep).join(', ');
+  }
+
+  function reasonHtml(flower) {
+    const owners = flower.canTake || [];
+    switch (flower.reason) {
+      case 'under': return esc(t('reasonUnder', { n: CONFIG.rerollBelow }));
+      case 'nobody': return esc(t('reasonNobody', { date: formatDate(DATA.updated) }));
+      case 'inactiveOnly': return esc(t('reasonInactiveOnly'));
+      case 'allDone': return esc(t('reasonAllDone'));
+      case 'minHigher': return esc(t('reasonMinHigher'));
+      case 'doneOrMin': return esc(t('reasonDoneOrMin'));
+      case 'unsynced': return esc(t('reasonUnsynced'));
+      case 'keep': return `${esc(t('reasonKeep'))} ${nameList(owners.map(owner => owner.name))}`;
+      default: return '';
+    }
+  }
+
+  function rarityRank(rarity) {
+    const index = CONFIG.rarityOrder.indexOf(rarity || '');
+    return index === -1 ? CONFIG.rarityOrder.length : index;
+  }
+
+  function byBoardOrder(a, b) {
+    return rarityRank(a.rarity) - rarityRank(b.rarity) ||
+      b.points - a.points ||
+      a.name.localeCompare(b.name);
+  }
+
+  function sampleNote() {
+    return DATA.sample ? `<p class="sample-note">${esc(t('sampleNote'))}</p>` : '';
+  }
+
+  function updatedLine() {
+    const parts = [t('dataUpdated', { date: formatDate(DATA.updated) })];
+    if (DATA.statusUpdated) parts.push(t('statusUpdated', { date: formatDateTime(DATA.statusUpdated) }));
+    return `<p class="muted small">${parts.map(esc).join('<br>')}</p>`;
+  }
+
+  function findFlowers(query) {
+    const q = fold(query);
+    if (q.length < 2) return [];
+    const scored = [];
+    DATA.flowers.forEach(flower => {
+      const names = [flower.name, flower.tr, flower.id].filter(Boolean).map(fold);
+      let score = 0;
+      if (names.some(name => name === q)) score = 3;
+      else if (names.some(name => name.startsWith(q))) score = 2;
+      else if (names.some(name => name.includes(q))) score = 1;
+      if (score) scored.push([score, flower]);
+    });
+    return scored
+      .sort((a, b) => b[0] - a[0] || a[1].name.localeCompare(b[1].name))
+      .map(item => item[1]);
+  }
+
+  function announcementText(item) {
+    return item[state.lang] || item.en;
+  }
+
+  function resultCard(flower) {
+    const secondary = localName(flower) !== flower.name ? `${keep(flower.name)} · ` : '';
+    const meta = `${secondary}${esc(t('pts', { n: flower.points }))}${flower.rarity ? ` · ${esc(flower.rarity)}` : ''}`;
+    const link = flower.canTake ? `<a href="${flowerLink(flower)}">${esc(t('seeOwners'))}</a>` : '';
+    return `
+      <article class="card result result-${esc(flower.result)}">
+        <div class="result-head">
+          <h2 translate="no">${esc(localName(flower))}</h2>
+          ${chip(flower.result)}
+        </div>
+        <p class="muted small">${meta}</p>
+        <p>${reasonHtml(flower)}</p>
+        ${link}
+      </article>`;
+  }
+
+  function renderSearchResults() {
+    const box = document.getElementById('search-results');
+    if (!box) return;
+    const q = state.query.trim();
+    if (fold(q).length < 2) {
+      box.innerHTML = q ? `<p class="muted">${esc(t('searchHint'))}</p>` : '';
+      return;
+    }
+    const matches = findFlowers(q);
+    if (!matches.length) {
+      box.innerHTML = `<p class="card">${esc(t('noMatch'))}</p>`;
+      return;
+    }
+    const shown = matches.slice(0, 5).map(resultCard).join('');
+    const more = matches.length > 5 ? `<p class="muted small">${esc(t('moreMatches'))}</p>` : '';
+    box.innerHTML = shown + more;
+  }
+
+  function homeTiles() {
+    const flowers = DATA.flowers.filter(flower => flower.points >= CONFIG.rerollBelow);
+    return `<div class="tiles">${['keep', 'reroll'].map(id => {
+      const n = flowers.filter(flower => flower.result === id).length;
+      const key = id === 'keep' ? 'tileKeep' : 'tileReroll';
+      return `
+      <a class="card tile result-${id}" href="board.html#${id}">
+        <span class="tile-count">${n}</span>
+        <span class="tile-label">${esc(t(n === 1 ? key + 'One' : key))}</span>
+      </a>`;
+    }).join('')}</div>`;
+  }
+
+  function competitionInfo(now) {
+    const day = 864e5;
+    const start = new Date(now);
+    start.setUTCHours(CONFIG.competitionStartHour, 0, 0, 0);
+    start.setUTCDate(start.getUTCDate() - ((start.getUTCDay() - CONFIG.competitionStartDay + 7) % 7));
+    if (start > now) start.setUTCDate(start.getUTCDate() - 7);
+    const end = new Date(start.getTime() + CONFIG.competitionLengthHours * 36e5);
+    const running = now < end;
+    const target = running ? end : new Date(start.getTime() + 7 * day);
+    const hours = Math.floor((target - now) / 36e5);
+    let left;
+    const p = running ? 'left' : 'in';
+    if (hours < 1) left = t(p + 'Hour');
+    else if (hours < 24) left = t(hours === 1 ? p + 'HourOne' : p + 'Hours', { n: hours });
+    else {
+      const days = Math.floor(hours / 24);
+      left = t(days === 1 ? p + 'DayOne' : p + 'Days', { n: days });
+    }
+    const locale = CONFIG.locales[state.lang] || 'en-GB';
+    const dayName = new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' }).format(target);
+    const time = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'UTC' }).format(target);
+    return { running, when: t(running ? 'compEnds' : 'compStarts', { day: dayName, time }), left };
+  }
+
+  function weekStrip() {
+    const info = competitionInfo(new Date());
+    const pinned = DATA.announcements
+      .filter(item => item.pinned)
+      .sort((a, b) => b.date.localeCompare(a.date))[0];
+    const note = pinned ? `
+        <details class="week-pinned">
+          <summary><span aria-hidden="true">📌</span> <span class="pinned-text">${esc(announcementText(pinned))}</span></summary>
+          <p class="muted small">${esc(formatDate(pinned.date))} · <a href="news.html">${esc(t('newsTitle'))} →</a></p>
+        </details>` : '';
+    return `
+      <section class="week-strip${info.running ? ' is-running' : ''}" aria-label="${esc(t('weekLabel'))}">
+        <p class="week-eyebrow"><span aria-hidden="true">.⋆❀° </span>${esc(t('weekLabel'))}</p>
+        <p class="week-when"><strong>${esc(info.when)}</strong> <span class="week-left">· ${esc(info.left)}</span></p>${note}
+      </section>`;
+  }
+
+
+  function renderHome(main) {
+    main.innerHTML = `
+      ${weekStrip()}
+      <div class="card home-search">
+        <h1 class="home-title"><label for="flower-search">${esc(t('homeTitle'))}</label></h1>
+        <input type="search" id="flower-search" autocomplete="off" spellcheck="false" placeholder="${esc(t('searchPlaceholder'))}">
+        ${updatedLine()}
+      </div>
+      <div id="search-results" class="search-results" aria-live="polite"></div>
+      ${homeTiles()}
+      <div class="home-actions">
+        <a class="button-secondary" href="update.html">${esc(t('updateFlowers'))}</a>
+        <a href="requirements.html">${esc(t('requirementsLink'))}</a>
+      </div>`;
+    const input = document.getElementById('flower-search');
+    input.value = state.query;
+    input.addEventListener('input', () => {
+      state.query = input.value;
+      renderSearchResults();
+    });
+    renderSearchResults();
+  }
+
+  function ownerSection(title, items) {
+    return `
+      <section class="card">
+        <h2>${esc(title)}</h2>
+        ${items.length ? `<ul class="owner-list">${items.join('')}</ul>` : `<p class="muted">${esc(t('nobody'))}</p>`}
+      </section>`;
+  }
+
+  function canTakeItem(owner) {
+    const bonus = owner.bonus ? `<span class="bonus">🎀+${owner.bonus} →</span> ` : '';
+    const favorite = owner.favorite ? `<span class="tag">🥰 ${esc(t('favorite'))}</span>` : '';
+    return `<li><span class="owner-name">${keep(owner.name)}</span> <span>${bonus}${esc(t('pts', { n: owner.points }))}</span> ${favorite}</li>`;
+  }
+
+  function renderFlower(main) {
+    const wanted = fold(new URLSearchParams(location.search).get('name'));
+    const flower = DATA.flowers.find(item => fold(item.name) === wanted);
+    if (!flower) {
+      main.innerHTML = `<p class="card">${esc(t('flowerNotFound'))}</p><p><a href="index.html">${esc(t('back'))}</a></p>`;
+      return flower;
+    }
+    const secondary = localName(flower) !== flower.name ? `<p class="muted" translate="no">${esc(flower.name)}</p>` : '';
+    const meta = [flower.rarity, t('pts', { n: flower.points }), flower.source].filter(Boolean).map(esc).join(' · ');
+    let sections = '';
+    if (flower.canTake) {
+      sections += ownerSection(t('canTake'), flower.canTake.map(canTakeItem));
+      if (flower.done.length) {
+        sections += ownerSection(t('doneWeek'), flower.done.map(item => `<li>${keep(item.name)}</li>`));
+      }
+      if (flower.tooHigh.length) {
+        sections += ownerSection(t('minHigh'), flower.tooHigh.map(item => `<li>${keep(item.name)} <span class="muted">${esc(t('minLabel', { n: item.minimum }))}</span></li>`));
+      }
+      if (flower.inactive.length) {
+        sections += ownerSection(t('inactive'), flower.inactive.map(name => `<li>${keep(name)}</li>`));
+      }
+    }
+    main.innerHTML = `
+      <p><a href="index.html">${esc(t('back'))}</a></p>
+      <div class="result-head page-head">
+        <h1 translate="no">${esc(localName(flower))}</h1>
+        ${chip(flower.result)}
+      </div>
+      ${secondary}
+      <p class="muted">${meta}</p>
+      ${flower.result === 'keep' ? '' : `<p>${reasonHtml(flower)}</p>`}
+      ${sections}
+      ${updatedLine()}`;
+    return flower;
+  }
+
+  function boardRow(flower) {
+    const count = flower.canTake ? flower.canTake.length : 0;
+    let sub = reasonHtml(flower);
+    if (flower.result === 'keep') sub = count <= 3 ? nameList(flower.canTake.map(owner => owner.name)) : esc(t('canTakeCount', { n: count }));
+    return `
+      <li>
+        <a class="board-link" href="${flowerLink(flower)}">
+          <span class="row-main">
+            <span class="flower-name" translate="no">${esc(localName(flower))}</span>
+            <span class="muted small">${esc(t('pts', { n: flower.points }))}</span>
+          </span>
+          <span class="row-sub small">${sub}</span>
+        </a>
+      </li>`;
+  }
+
+  function renderBoardPanel() {
+    const panel = document.getElementById('board-panel');
+    const flowers = DATA.flowers.filter(flower => flower.points >= CONFIG.rerollBelow);
+    let list = [];
+    let intro = '';
+    if (state.tab === 'keep') {
+      list = flowers.filter(flower => flower.result === 'keep');
+      intro = `<p>${esc(t('keepIntro'))}</p>`;
+    } else {
+      list = flowers.filter(flower => flower.result === 'reroll');
+      intro = `
+        <div class="card under-line">
+          <p><strong>${esc(t('underLine', { n: CONFIG.rerollBelow }))}</strong></p>
+          <p>${esc(t('repeatLine', { n: CONFIG.repeatLimit }))}</p>
+        </div>`;
+    }
+    list.sort(byBoardOrder);
+    panel.innerHTML = `
+      ${intro}
+      ${list.length ? `<ul class="card board-list result-${state.tab}">${list.map(boardRow).join('')}</ul>` : `<p class="muted">${esc(t('emptyList'))}</p>`}`;
+    document.querySelectorAll('[role="tab"]').forEach(tab => {
+      const selected = tab.dataset.tab === state.tab;
+      tab.setAttribute('aria-selected', String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+    });
+  }
+
+  function renderBoard(main) {
+    const fromHash = location.hash.slice(1);
+    if (['keep', 'reroll'].includes(fromHash)) state.tab = fromHash;
+    const tabs = [['keep', 'tabKeep'], ['reroll', 'tabReroll']];
+    main.innerHTML = `
+      <h1>${esc(t('boardTitle'))}</h1>
+      <div class="tabs" role="tablist" aria-label="${esc(t('boardTitle'))}">
+        ${tabs.map(([id, key]) => `<button type="button" role="tab" id="tab-${id}" data-tab="${id}" aria-controls="board-panel">${esc(t(key))}</button>`).join('')}
+      </div>
+      <div id="board-panel" role="tabpanel" tabindex="0"></div>
+      ${updatedLine()}`;
+    const tabButtons = Array.from(main.querySelectorAll('[role="tab"]'));
+    const select = id => {
+      state.tab = id;
+      history.replaceState(null, '', `#${id}`);
+      renderBoardPanel();
+      document.getElementById('board-panel').setAttribute('aria-labelledby', `tab-${id}`);
+    };
+    tabButtons.forEach((button, index) => {
+      button.addEventListener('click', () => select(button.dataset.tab));
+      button.addEventListener('keydown', event => {
+        if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+        const next = tabButtons[(index + (event.key === 'ArrowRight' ? 1 : tabButtons.length - 1)) % tabButtons.length];
+        select(next.dataset.tab);
+        next.focus();
+      });
+    });
+    select(state.tab);
+  }
+
+  function floristOrder(a, b) {
+    for (const rarity of CONFIG.rarityOrder) {
+      const diff = ((b.rarityPoints || {})[rarity] || 0) - ((a.rarityPoints || {})[rarity] || 0);
+      if (diff) return diff;
+    }
+    return a.name.localeCompare(b.name);
+  }
+
+  function floristRow(florist) {
+    const minimum = florist.minimum !== '' ? t('minimum', { n: florist.minimum }) : t('noMinimum');
+    const top = florist.top.length ? `
+      <ol class="top-flowers">
+        ${florist.top.map(flower => `
+          <li>
+            <span translate="no">${esc(flower.name)}</span>
+            <span class="muted">${flower.bonus ? `🎀+${flower.bonus} → ` : ''}${esc(t('pts', { n: flower.points }))}</span>
+            ${flower.favorite ? `<span class="tag">🥰 ${esc(t('favorite'))}</span>` : ''}
+          </li>`).join('')}
+      </ol>` : '';
+    return `
+      <li>
+        <details class="florist-row">
+          <summary>
+            <span class="florist-name">${keep(florist.name)}</span>
+            <span class="muted small">${esc(t('flowerCount', { n: florist.flowerCount }))}</span>
+          </summary>
+          <div class="florist-detail">
+            <p class="small muted">${esc(minimum)}</p>
+            ${florist.top.length ? `<p class="small"><strong>${esc(t('topFlowers'))}</strong></p>` : ''}
+            ${top}
+          </div>
+        </details>
+      </li>`;
+  }
+
+  function renderFloristList() {
+    const box = document.getElementById('florist-groups');
+    const q = fold(state.floristQuery);
+    const matches = DATA.florists.filter(florist => !q || fold(florist.name).includes(q));
+    const groups = [
+      ['available', 'groupAvailable', ['remaining', 'standard']],
+      ['done', 'groupDone', ['gem', 'hero']],
+      ['inactive', 'groupInactive', ['inactive']]
+    ];
+    const html = groups.map(([id, key, statuses]) => {
+      const list = matches.filter(florist => statuses.includes(florist.status)).sort(floristOrder);
+      if (!list.length) return '';
+      const open = q || state.openGroups[id];
+      return `
+        <details class="card florist-group" data-group="${id}"${open ? ' open' : ''}>
+          <summary><h2>${esc(t(key))} <span class="muted small">(${list.length})</span></h2></summary>
+          <ul class="florist-list">${list.map(floristRow).join('')}</ul>
+        </details>`;
+    }).join('');
+    box.innerHTML = html || `<p class="muted">${esc(t('noFlorists'))}</p>`;
+    box.querySelectorAll('.florist-group').forEach(group => {
+      group.addEventListener('toggle', () => {
+        if (!q) state.openGroups[group.dataset.group] = group.open;
+      });
+    });
+  }
+
+  function renderFlorists(main) {
+    main.innerHTML = `
+      <h1>${esc(t('floristsTitle'))}</h1>
+      <label class="field-label" for="florist-search">${esc(t('floristSearch'))}</label>
+      <input type="search" id="florist-search" autocomplete="off" spellcheck="false">
+      <div id="florist-groups" aria-live="polite"></div>
+      ${updatedLine()}`;
+    const input = document.getElementById('florist-search');
+    input.value = state.floristQuery;
+    input.addEventListener('input', () => {
+      state.floristQuery = input.value;
+      renderFloristList();
+    });
+    renderFloristList();
+  }
+
+  function renderNews(main) {
+    const items = DATA.announcements.slice().sort((a, b) => b.date.localeCompare(a.date));
+    main.innerHTML = `
+      <h1>${esc(t('newsTitle'))}</h1>
+      ${items.length ? items.map(item => `
+        <article class="card">
+          <p class="muted small">${esc(formatDate(item.date))}${item.pinned ? ` · ${esc(t('pinned'))}` : ''}</p>
+          <p>${esc(announcementText(item))}</p>
+        </article>`).join('') : `<p class="muted">${esc(t('noNews'))}</p>`}`;
+  }
+
+  function renderMore(main) {
+    const links = [['requirements.html', 'reqTitle'], ['update.html', 'updateFlowers'], ['contact.html', 'moreContact']];
+    main.innerHTML = `
+      <h1>${esc(t('moreTitle'))}</h1>
+      <ul class="more-links">
+        ${links.map(([href, key]) => `<li><a href="${href}">${esc(t(key))}</a></li>`).join('')}
+      </ul>
+      <section class="card">
+        <h2>${esc(t('langLabel'))}</h2>
+        <div class="lang-switch lang-full" role="group" aria-label="${esc(t('langLabel'))}">
+          ${CONFIG.languages.map(([code, label]) => `<button type="button" data-lang="${code}" lang="${code}">${esc(label)}</button>`).join('')}
+        </div>
+      </section>`;
+    main.querySelectorAll('[data-lang]').forEach(button => {
+      button.addEventListener('click', () => setLang(button.dataset.lang));
+    });
+  }
+
+  function renderRequirements(main) {
+    const sister = CONFIG.sisterGuild
+      ? t('reqSisterNamed', { name: CONFIG.sisterGuild })
+      : t('reqSisterUnnamed');
+    const list = items => `<ul class="req-list">${items.map(item => `<li>${rich(item)}</li>`).join('')}</ul>`;
+    main.innerHTML = `
+      <h1>${esc(t('reqTitle'))}</h1>
+      <p>${rich(t('reqIntro'))}</p>
+      <section class="card">
+        <h2>${esc(t('reqGcTitle'))}</h2>
+        <p>${rich(t('reqGcIntro'))}</p>
+        ${list([t('reqGc1', { points: number(CONFIG.competitionPoints) }), t('reqGc2', { quests: CONFIG.competitionQuests })])}
+        <p class="muted">${rich(t('reqGcNote'))}</p>
+      </section>
+      <section class="card">
+        <h2>${esc(t('reqBoardTitle'))}</h2>
+        <p>${rich(t('reqBoardIntro'))}</p>
+        ${list([t('reqBoard1', { n: CONFIG.rerollBelow }), t('reqBoard2'), t('reqBoard3', { n: CONFIG.repeatLimit })])}
+        <p><a href="board.html#reroll">${esc(t('reqRerollLink'))}</a></p>
+        <p class="muted">${rich(t('reqBoardNote'))}</p>
+      </section>
+      <section class="card">
+        <h2>${esc(t('reqBreakTitle'))}</h2>
+        <p>${rich(t('reqBreak', { sister }))}</p>
+      </section>
+      <section class="card">
+        <h2>${esc(t('reqFlowersTitle'))}</h2>
+        ${list([t('reqFlowers1'), t('reqFlowers2')])}
+        <p><a href="update.html">${esc(t('updateFlowers'))} →</a></p>
+      </section>
+      <section class="card">
+        <h2>${esc(t('reqHelpTitle'))}</h2>
+        <p>${rich(t('reqHelp'))}</p>
+        <p><a href="contact.html">${esc(t('moreContact'))} →</a></p>
+      </section>`;
+  }
+
+  function renderSoon(main, titleKey) {
+    main.innerHTML = `
+      <h1>${esc(t(titleKey))}</h1>
+      <p class="card"><strong>${esc(t('comingSoon'))}.</strong> ${esc(t('formSoon', { name: CONFIG.contactName }))}</p>`;
+  }
+
+  const PAGES = {
+    home: [renderHome, 'navHome'],
+    flower: [renderFlower, null],
+    board: [renderBoard, 'boardTitle'],
+    florists: [renderFlorists, 'floristsTitle'],
+    news: [renderNews, 'newsTitle'],
+    more: [renderMore, 'moreTitle'],
+    requirements: [renderRequirements, 'reqTitle'],
+    update: [main => renderSoon(main, 'updateFlowers'), 'updateFlowers'],
+    contact: [main => renderSoon(main, 'moreContact'), 'moreContact']
+  };
+
+  function setLang(lang) {
+    state.lang = lang;
+    save('lang', lang);
+    render();
+  }
+
+  function buildHeader() {
+    const header = document.getElementById('site-header');
+    header.innerHTML = `
+      <div class="brand-row">
+        <a class="brand" href="index.html" translate="no">Petty Poison</a>
+        <div class="header-tools">
+          <div class="lang-compact" role="group" id="lang-switch">
+            ${CONFIG.languages.map(([code, label]) => `<button type="button" data-lang="${code}" lang="${code}" aria-label="${esc(label)}" title="${esc(label)}">${code.toUpperCase()}</button>`).join('')}
+          </div>
+          <button type="button" class="theme-toggle" id="theme-toggle"></button>
+        </div>
+      </div>`;
+    header.querySelectorAll('[data-lang]').forEach(button => {
+      button.addEventListener('click', () => setLang(button.dataset.lang));
+    });
+    document.getElementById('theme-toggle').addEventListener('click', () => {
+      window.siteTheme.toggle();
+      updateChrome();
+    });
+    window.siteTheme.onSystemChange(updateChrome);
+  }
+
+  function buildNav() {
+    const nav = document.getElementById('site-nav');
+    const current = NAV_GROUP[PAGE] || PAGE;
+    nav.innerHTML = NAV.map(([href, id, key]) =>
+      `<a href="${href}" data-nav="${id}"${id === current ? ' aria-current="page"' : ''} data-text="${key}"></a>`).join('');
+  }
+
+  function updateChrome() {
+    const light = window.siteTheme.current() === 'light';
+    const toggle = document.getElementById('theme-toggle');
+    toggle.textContent = light ? '☾' : '☀';
+    toggle.setAttribute('aria-label', light ? t('toDarkLabel') : t('toLightLabel'));
+    document.getElementById('lang-switch').setAttribute('aria-label', t('langLabel'));
+    document.querySelectorAll('[data-lang]').forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.lang === state.lang));
+    });
+    document.getElementById('site-nav').setAttribute('aria-label', t('navLabel'));
+    document.querySelectorAll('[data-text]').forEach(el => { el.textContent = t(el.dataset.text); });
+  }
+
+  function render() {
+    document.documentElement.lang = state.lang;
+    const [renderPage, titleKey] = PAGES[PAGE] || PAGES.home;
+    const main = document.getElementById('main');
+    const result = renderPage(main);
+    if (DATA.sample) main.insertAdjacentHTML('beforeend', sampleNote());
+    updateChrome();
+    const title = titleKey ? t(titleKey) : (result ? localName(result) : t('navHome'));
+    document.title = `${title} · Petty Poison`;
+  }
+
+  state.query = new URLSearchParams(location.search).get('q') || '';
+  state.lang = pickLang();
+  buildHeader();
+  buildNav();
+  render();
+})();

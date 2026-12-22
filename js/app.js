@@ -662,7 +662,7 @@
   }
 
   function honeypot() {
-    return `<div class="hp" aria-hidden="true"><label for="hp-website">Website</label><input type="text" id="hp-website" tabindex="-1" autocomplete="off"></div>`;
+    return `<div class="hp" aria-hidden="true"><label for="pp-leave-empty">Leave empty</label><input type="text" id="pp-leave-empty" tabindex="-1" autocomplete="off" data-lpignore="true" data-1p-ignore data-form-type="other"></div>`;
   }
 
   function sentCard(titleKey, bodyKey) {
@@ -896,7 +896,7 @@
       flowers: changes.map(item => ({ name: item.name, bonus: item.bonus })),
       minimum,
       favorites: favoritesChanged ? unique : null,
-      website: document.getElementById('hp-website').value
+      website: document.getElementById('pp-leave-empty').value
     })
       .then(result => {
         if (!result.ok) {
@@ -1005,7 +1005,7 @@
         name: anonymous ? '' : contactForm.name,
         topic: contactForm.topic,
         message: contactForm.message,
-        website: document.getElementById('hp-website').value
+        website: document.getElementById('pp-leave-empty').value
       })
         .then(result => {
           if (!result.ok) {

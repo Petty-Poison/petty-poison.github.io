@@ -57,7 +57,7 @@ window.SITE_TEXT.tr = {
 
   floristsTitle: 'Çiçekçiler',
   floristSearch: 'Çiçekçi ara',
-  groupAvailable: 'Hâlâ görev alanlar',
+  groupAvailable: 'Uygun çiçekçiler',
   groupDone: '✓ Bu hafta bitirenler',
   groupInactive: 'Aktif değil',
   flowerCount: '{n} çiçek',

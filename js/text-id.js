@@ -57,7 +57,7 @@ window.SITE_TEXT.id = {
 
   floristsTitle: 'Florist',
   floristSearch: 'Cari florist',
-  groupAvailable: 'Masih menerima quest',
+  groupAvailable: 'Florist tersedia',
   groupDone: '✓ Selesai minggu ini',
   groupInactive: 'Tidak aktif',
   flowerCount: '{n} bunga',

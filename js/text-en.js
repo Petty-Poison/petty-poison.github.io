@@ -57,7 +57,7 @@ window.SITE_TEXT.en = {
 
   floristsTitle: 'Florists',
   floristSearch: 'Search florists',
-  groupAvailable: 'Still taking quests',
+  groupAvailable: 'Available florists',
   groupDone: '✓ Done this week',
   groupInactive: 'Inactive',
   flowerCount: '{n} flowers',

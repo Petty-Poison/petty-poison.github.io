@@ -3,7 +3,7 @@
   const TEXT = window.SITE_TEXT;
   const USE_SAMPLE = new URLSearchParams(location.search).has('sample') || !CONFIG.dataUrl;
   const DATA_KEY = 'siteData';
-  const DATA_PAGES = ['flower', 'board', 'florists', 'news', 'update', 'contact'];
+  const DATA_PAGES = ['flower', 'board', 'florists', 'news', 'update'];
   const FETCH_PAGES = DATA_PAGES.concat('home');
   let DATA = null;
   let dataProblem = '';
@@ -31,7 +31,7 @@
     <path d="M60 104l3 5h-6z" fill="#9DB3C6"/>
     <rect x="54" y="113" width="4" height="7" rx="1" fill="#9DB3C6"/><rect x="62" y="113" width="4" height="7" rx="1" fill="#9DB3C6"/>
   </svg>`;
-  const NAV_GROUP = { flower: 'home', requirements: 'more', update: 'more', contact: 'more' };
+  const NAV_GROUP = { flower: 'home', requirements: 'more', update: 'more' };
   const RESULTS = {
     keep: ['chip-keep', 'resKeep'],
     reroll: ['chip-reroll', 'resReroll'],
@@ -541,7 +541,7 @@
   }
 
   function renderMore(main) {
-    const links = [['requirements.html', 'reqTitle'], ['update.html', 'updateFlowers'], ['contact.html', 'moreContact']];
+    const links = [['requirements.html', 'reqTitle'], ['update.html', 'updateFlowers']];
     main.innerHTML = `
       <h1>${esc(t('moreTitle'))}</h1>
       <ul class="more-links">
@@ -602,7 +602,6 @@
       <section class="card">
         <h2>${esc(t('reqHelpTitle'))}</h2>
         <p>${rich(t('reqHelp'))}</p>
-        <p><a href="contact.html">${esc(t('moreContact'))} →</a></p>
       </section>
       <section class="card" id="leadership">
         <h2>${esc(t('leadershipTitle'))}</h2>
@@ -612,7 +611,6 @@
   }
 
   const updateForm = { name: '', details: null, loading: false, failed: false, chosen: [], minimum: '', favorites: null, search: '', sent: false };
-  const contactForm = { name: '', topic: 'question', message: '', sent: false };
 
   function requestJson(url, options) {
     const controller = new AbortController();
@@ -654,11 +652,10 @@
     return requestJson(`${CONFIG.dataUrl}?florist=${encodeURIComponent(name)}`);
   }
 
-  function nameOptions(selected, extra) {
+  function nameOptions(selected) {
     const names = DATA.florists.map(item => item.name).sort(byName);
     return `<option value="">${esc(t('chooseName'))}</option>` +
-      names.map(name => `<option value="${esc(name)}"${name === selected ? ' selected' : ''}>${esc(name)}</option>`).join('') +
-      (extra || '');
+      names.map(name => `<option value="${esc(name)}"${name === selected ? ' selected' : ''}>${esc(name)}</option>`).join('');
   }
 
   function honeypot() {
@@ -947,85 +944,6 @@
     renderUpdateBody();
   }
 
-  function renderContact(main) {
-    if (!contactForm.name) {
-      const saved = readSaved('myName');
-      if (saved && DATA.florists.some(item => item.name === saved)) contactForm.name = saved;
-    }
-    const topics = [['question', 'topicQuestion'], ['problem', 'topicProblem'], ['break', 'topicBreak'], ['other', 'topicOther']];
-    main.innerHTML = `
-      <h1>${esc(t('moreContact'))}</h1>
-      <p>${esc(t('contactIntro'))} <a href="requirements.html#leadership">${esc(t('seeLeadership'))}</a></p>
-      ${contactForm.sent ? sentCard('contactSentTitle', 'contactSentBody') : ''}
-      <form id="contact-form" class="site-form" novalidate>
-        <label class="field-label" for="c-name">${esc(t('yourName'))}</label>
-        <select id="c-name">${nameOptions(contactForm.name, `<option value="__anonymous"${contactForm.name === '__anonymous' ? ' selected' : ''}>${esc(t('preferNot'))}</option>`)}</select>
-        <label class="field-label" for="c-topic">${esc(t('topicLabel'))}</label>
-        <select id="c-topic">${topics.map(([id, key]) => `<option value="${id}"${contactForm.topic === id ? ' selected' : ''}>${esc(t(key))}</option>`).join('')}</select>
-        <label class="field-label" for="c-message">${esc(t('messageLabel'))}</label>
-        <textarea id="c-message" rows="6" maxlength="1500"></textarea>
-        <p class="muted small" id="c-count" aria-live="off"></p>
-        ${honeypot()}
-        <button type="submit" class="button-primary" id="c-send">${esc(t('sendMessage'))}</button>
-        <p id="c-status" class="notice" role="status" aria-live="polite"></p>
-      </form>`;
-    const message = document.getElementById('c-message');
-    const count = document.getElementById('c-count');
-    message.value = contactForm.message;
-    const updateCount = () => { count.textContent = t('charCount', { n: message.value.length, max: 1500 }); };
-    updateCount();
-    message.addEventListener('input', () => {
-      contactForm.message = message.value;
-      updateCount();
-      document.getElementById('c-status').textContent = '';
-    });
-    document.getElementById('c-name').addEventListener('change', event => { contactForm.name = event.target.value; });
-    document.getElementById('c-topic').addEventListener('change', event => { contactForm.topic = event.target.value; });
-    document.getElementById('contact-form').addEventListener('submit', event => {
-      event.preventDefault();
-      const status = document.getElementById('c-status');
-      const button = document.getElementById('c-send');
-      if (!contactForm.name) {
-        status.textContent = t('chooseNameFirst');
-        document.getElementById('c-name').focus();
-        return;
-      }
-      if (!contactForm.message.trim()) {
-        status.textContent = t('messageEmpty');
-        message.focus();
-        return;
-      }
-      const anonymous = contactForm.name === '__anonymous';
-      if (!anonymous) save('myName', contactForm.name);
-      button.disabled = true;
-      status.textContent = t('sending');
-      postForm({
-        action: 'contact',
-        anonymous,
-        name: anonymous ? '' : contactForm.name,
-        topic: contactForm.topic,
-        message: contactForm.message,
-        website: document.getElementById('pp-leave-empty').value
-      })
-        .then(result => {
-          if (!result.ok) {
-            status.textContent = sendError(result.error);
-            button.disabled = false;
-            return;
-          }
-          contactForm.message = '';
-          contactForm.sent = true;
-          render();
-          const card = document.getElementById('sent-card');
-          if (card) card.focus();
-        })
-        .catch(() => {
-          status.textContent = t('sendFailed');
-          button.disabled = false;
-        });
-    });
-  }
-
   const PAGES = {
     home: [renderHome, 'navHome'],
     flower: [renderFlower, null],
@@ -1034,8 +952,7 @@
     news: [renderNews, 'newsTitle'],
     more: [renderMore, 'moreTitle'],
     requirements: [renderRequirements, 'reqTitle'],
-    update: [renderUpdate, 'updateFlowers'],
-    contact: [renderContact, 'moreContact']
+    update: [renderUpdate, 'updateFlowers']
   };
 
   function isSiteData(value) {

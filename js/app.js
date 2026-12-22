@@ -1,7 +1,12 @@
 (function () {
   const CONFIG = window.SITE_CONFIG;
   const TEXT = window.SITE_TEXT;
-  const DATA = window.SITE_DATA;
+  const USE_SAMPLE = new URLSearchParams(location.search).has('sample') || !CONFIG.dataUrl;
+  const DATA_KEY = 'siteData';
+  const DATA_PAGES = ['flower', 'board', 'florists', 'news'];
+  const FETCH_PAGES = DATA_PAGES.concat('home');
+  let DATA = null;
+  let dataProblem = '';
   const LANGS = CONFIG.languages.map(item => item[0]);
   const PAGE = document.body.dataset.page;
   const state = { lang: 'en', query: '', floristQuery: '', tab: 'keep', openGroups: { available: true } };
@@ -134,6 +139,7 @@
       case 'minHigher': return esc(t('reasonMinHigher'));
       case 'doneOrMin': return esc(t('reasonDoneOrMin'));
       case 'unsynced': return esc(t('reasonUnsynced'));
+      case 'manual': return esc(t('reasonManual'));
       case 'keep': return `${esc(t('reasonKeep'))} ${nameList(owners.map(owner => owner.name))}`;
       default: return '';
     }
@@ -151,7 +157,7 @@
   }
 
   function sampleNote() {
-    return DATA.sample ? `<p class="sample-note">${esc(t('sampleNote'))}</p>` : '';
+    return `<p class="sample-note">${esc(t('sampleNote'))}</p>`;
   }
 
   function updatedLine() {
@@ -214,6 +220,11 @@
       box.innerHTML = q ? `<p class="muted">${esc(t('searchHint'))}</p>` : '';
       return;
     }
+    if (!DATA) {
+      box.innerHTML = dataProblem ? problemCard() : `<p class="muted" role="status">${esc(t('dataLoading'))}</p>`;
+      bindRetry();
+      return;
+    }
     const matches = findFlowers(q);
     if (!matches.length) {
       box.innerHTML = `<p class="card">${esc(t('noMatch'))}</p>`;
@@ -250,7 +261,7 @@
 
   function compCard() {
     const info = competitionInfo(new Date());
-    const pinned = DATA.announcements
+    const pinned = (DATA ? DATA.announcements : [])
       .filter(isPinnedNow)
       .sort((a, b) => b.date.localeCompare(a.date))[0];
     const note = pinned ? `
@@ -296,7 +307,7 @@
       </div>
       <div id="search-results" class="search-results" aria-live="polite"></div>
       ${toolGrid()}
-      <p class="muted small">${esc(t('dataUpdated', { date: formatDate(DATA.updated) }))}</p>`;
+      ${DATA ? `<p class="muted small">${esc(t('dataUpdated', { date: formatDate(DATA.updated) }))}</p>` : ''}`;
     const input = document.getElementById('flower-search');
     input.value = state.query;
     input.addEventListener('input', () => {
@@ -588,6 +599,86 @@
     contact: [main => renderSoon(main, 'moreContact'), 'moreContact']
   };
 
+  function isSiteData(value) {
+    return Boolean(value) && value.ok === true && value.service === 'petty-poison' &&
+      Array.isArray(value.flowers) && Array.isArray(value.florists) && Array.isArray(value.announcements);
+  }
+
+  function savedData() {
+    try {
+      const value = JSON.parse(readSaved(DATA_KEY));
+      return isSiteData(value) ? value : null;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function sameData(a, b) {
+    const strip = value => JSON.stringify(Object.assign({}, value, { generated: '' }));
+    return Boolean(a) && Boolean(b) && strip(a) === strip(b);
+  }
+
+  function fetchData() {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), CONFIG.dataTimeout);
+    return fetch(CONFIG.dataUrl, { signal: controller.signal, cache: 'no-store' })
+      .then(response => {
+        if (!response.ok) throw new Error('status');
+        return response.text();
+      })
+      .then(text => {
+        const value = JSON.parse(text);
+        if (!isSiteData(value)) throw new Error('shape');
+        return value;
+      })
+      .finally(() => clearTimeout(timer));
+  }
+
+  function problemCard() {
+    return `<div class="card data-problem" role="alert">
+          <p>${esc(t('dataFailed'))}</p>
+          <button type="button" class="button-primary" id="data-retry">${esc(t('tryAgain'))}</button>
+        </div>`;
+  }
+
+  function bindRetry() {
+    const retry = document.getElementById('data-retry');
+    if (retry) retry.addEventListener('click', () => {
+      dataProblem = '';
+      render();
+      loadData();
+    });
+  }
+
+  function renderWaiting(main) {
+    main.innerHTML = dataProblem ? problemCard() : `<p class="muted data-loading" role="status">${esc(t('dataLoading'))}</p>`;
+    bindRetry();
+  }
+
+  function staleNote() {
+    return dataProblem && DATA && !DATA.sample
+      ? `<p class="sample-note" role="status">${esc(t('dataStale', { date: formatDateTime(DATA.generated) }))}</p>`
+      : '';
+  }
+
+  function loadData() {
+    fetchData()
+      .then(fresh => {
+        dataProblem = '';
+        save(DATA_KEY, JSON.stringify(fresh));
+        if (sameData(fresh, DATA)) {
+          DATA = fresh;
+          return;
+        }
+        DATA = fresh;
+        render();
+      })
+      .catch(() => {
+        dataProblem = 'failed';
+        render();
+      });
+  }
+
   function setLang(lang) {
     state.lang = lang;
     save('lang', lang);
@@ -640,8 +731,21 @@
     document.documentElement.lang = state.lang;
     const [renderPage, titleKey] = PAGES[PAGE] || PAGES.home;
     const main = document.getElementById('main');
-    const result = renderPage(main);
-    if (DATA.sample) main.insertAdjacentHTML('beforeend', sampleNote());
+    const focused = document.activeElement && document.activeElement.id ? document.activeElement : null;
+    const caret = focused && typeof focused.selectionStart === 'number' ? [focused.selectionStart, focused.selectionEnd] : null;
+    const needsData = DATA_PAGES.includes(PAGE);
+    const result = needsData && !DATA ? renderWaiting(main) : renderPage(main);
+    if (FETCH_PAGES.includes(PAGE) && DATA) {
+      main.insertAdjacentHTML('afterbegin', staleNote());
+      if (DATA.sample) main.insertAdjacentHTML('beforeend', sampleNote());
+    }
+    if (focused && focused !== document.activeElement) {
+      const again = document.getElementById(focused.id);
+      if (again) {
+        again.focus();
+        if (caret && typeof again.setSelectionRange === 'function') again.setSelectionRange(caret[0], caret[1]);
+      }
+    }
     updateChrome();
     const title = titleKey ? t(titleKey) : (result ? localName(result) : t('navHome'));
     document.title = `${title} · Petty Poison`;
@@ -651,5 +755,12 @@
   state.lang = pickLang();
   buildHeader();
   buildNav();
-  render();
+  if (USE_SAMPLE) {
+    DATA = window.SITE_DATA;
+    render();
+  } else {
+    DATA = savedData();
+    render();
+    if (FETCH_PAGES.includes(PAGE)) loadData();
+  }
 })();

@@ -82,7 +82,7 @@ window.SITE_TEXT.en = {
   reqGc2: 'Complete all **{quests} quests, upgraded with 💎**',
   reqGcNote: 'If a competition has fewer quests, we’ll post an announcement.',
   reqBoardTitle: 'Keep the board fresh',
-  reqBoardIntro: 'Each time you complete a quest, go back to the board and reroll any quest that:',
+  reqBoardIntro: 'When you complete a quest, a new one takes its spot on the board. Go back right away and check that spot. Reroll the new quest if it:',
   reqBoard1: 'Is worth **under {n} points**',
   reqBoard2: 'Is on the **Reroll list**',
   reqBoard3: 'Is a repeat: if the same quest is on the board **more than {n} times**, reroll the extras',
@@ -114,5 +114,10 @@ window.SITE_TEXT.en = {
   allRequirements: 'All requirements →',
   toolReroll: 'Reroll list',
   toolsLabel: 'Guild tools',
-  autoTranslated: 'Automatic translation'
+  autoTranslated: 'Automatic translation',
+  reasonManual: 'Guild leadership marked this one.',
+  dataLoading: 'Loading guild data…',
+  dataFailed: 'Couldn’t load the guild data. Check your connection and try again.',
+  tryAgain: 'Try again',
+  dataStale: 'Couldn’t reach the guild data. Showing the copy saved on this device from {date}.'
 };

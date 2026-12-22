@@ -98,7 +98,7 @@ window.SITE_TEXT.tr = {
   reqGc2: '**{quests} görevin hepsini 💎 ile yükselterek** tamamlayın',
   reqGcNote: 'Bir yarışmada daha az görev varsa duyuru yapacağız.',
   reqBoardTitle: 'Panoyu taze tutun',
-  reqBoardIntro: 'Her görevi tamamladığınızda panoya dönün ve şu görevleri yenileyin:',
+  reqBoardIntro: 'Bir görevi tamamladığınızda panoda onun yerine yeni bir görev gelir. Hemen geri dönüp o yere bakın. Yeni görev şöyleyse yenileyin:',
   reqBoard1: '**{n} puanın altında** olanlar',
   reqBoard2: '**Yenile listesinde** olanlar',
   reqBoard3: 'Tekrar edenler: aynı görev panoda **{n} defadan fazla** varsa fazlalarını yenileyin',
@@ -113,5 +113,10 @@ window.SITE_TEXT.tr = {
   reqFlowers2: 'Discord kullanmayanlar: **Çiçeklerimi Güncelle** formunu kullanın',
   reqHelpTitle: 'Yardım mı lazım?',
   reqHelp: 'Bir kuralı yerine getirmekte zorlanıyorsanız bize erkenden haber verin. Oyunda liderlikten birine mesaj atın ya da **İletişim** formunu kullanın.',
-  autoTranslated: 'Otomatik çeviri'
+  autoTranslated: 'Otomatik çeviri',
+  reasonManual: 'Bunu lonca yönetimi işaretledi.',
+  dataLoading: 'Lonca verileri yükleniyor…',
+  dataFailed: 'Lonca verileri yüklenemedi. Bağlantınızı kontrol edip tekrar deneyin.',
+  tryAgain: 'Tekrar dene',
+  dataStale: 'Lonca verilerine ulaşılamadı. Bu cihazda {date} tarihinde kaydedilen kopya gösteriliyor.'
 };

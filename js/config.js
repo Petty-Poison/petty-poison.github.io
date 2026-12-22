@@ -1,4 +1,6 @@
 window.SITE_CONFIG = {
+  dataUrl: 'https://script.google.com/macros/s/AKfycbx0tFEiMRr_7K5wMnwRNbzykY1R7GCVAMNgO4gOe-uZuLfg_tIyv-PesWXsvPXtxgtc/exec',
+  dataTimeout: 20000,
   rerollBelow: 25,
   competitionPoints: 1200,
   competitionQuests: 24,

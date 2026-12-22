@@ -98,7 +98,7 @@ window.SITE_TEXT.id = {
   reqGc2: 'Selesaikan semua **{quests} quest, ditingkatkan dengan 💎**',
   reqGcNote: 'Jika kompetisi punya quest lebih sedikit, kami akan membuat pengumuman.',
   reqBoardTitle: 'Jaga papan tetap segar',
-  reqBoardIntro: 'Setiap kali kamu menyelesaikan quest, kembali ke papan dan reroll quest yang:',
+  reqBoardIntro: 'Saat kamu menyelesaikan quest, quest baru muncul di tempatnya di papan. Segera kembali dan periksa tempat itu. Reroll quest baru itu jika:',
   reqBoard1: 'Bernilai **di bawah {n} poin**',
   reqBoard2: 'Ada di **daftar Reroll**',
   reqBoard3: 'Berulang: jika quest yang sama ada di papan **lebih dari {n} kali**, reroll sisanya',
@@ -113,5 +113,10 @@ window.SITE_TEXT.id = {
   reqFlowers2: 'Tidak di Discord: gunakan formulir **Perbarui Bungaku**',
   reqHelpTitle: 'Butuh bantuan?',
   reqHelp: 'Jika kamu kesulitan memenuhi aturan, beri tahu kami lebih awal. Kirim pesan ke pengurus di dalam game atau gunakan formulir **Kontak**.',
-  autoTranslated: 'Terjemahan otomatis'
+  autoTranslated: 'Terjemahan otomatis',
+  reasonManual: 'Pengurus guild menandai bunga ini.',
+  dataLoading: 'Memuat data guild…',
+  dataFailed: 'Gagal memuat data guild. Periksa koneksimu lalu coba lagi.',
+  tryAgain: 'Coba lagi',
+  dataStale: 'Tidak bisa mengakses data guild. Menampilkan salinan yang tersimpan di perangkat ini dari {date}.'
 };

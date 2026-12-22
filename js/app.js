@@ -181,6 +181,15 @@
     return item[state.lang] || item.en;
   }
 
+  function autoNote(item) {
+    return state.lang !== 'en' && item[state.lang] && (item.auto || []).includes(state.lang)
+      ? ` · <span class="auto-note">${esc(t('autoTranslated'))}</span>` : '';
+  }
+
+  function isPinnedNow(item) {
+    return item.pinned && (!item.until || new Date(item.until) > new Date());
+  }
+
   function resultCard(flower) {
     const secondary = localName(flower) !== flower.name ? `${keep(flower.name)} · ` : '';
     const meta = `${secondary}${esc(t('pts', { n: flower.points }))}${flower.rarity ? ` · ${esc(flower.rarity)}` : ''}`;
@@ -242,12 +251,12 @@
   function compCard() {
     const info = competitionInfo(new Date());
     const pinned = DATA.announcements
-      .filter(item => item.pinned)
+      .filter(isPinnedNow)
       .sort((a, b) => b.date.localeCompare(a.date))[0];
     const note = pinned ? `
         <details class="comp-pinned">
           <summary><span aria-hidden="true">📌</span> <span class="pinned-text">${esc(announcementText(pinned))}</span></summary>
-          <p class="muted small">${esc(formatDate(pinned.date))} · <a href="news.html">${esc(t('newsTitle'))} →</a></p>
+          <p class="muted small">${esc(formatDate(pinned.date))}${autoNote(pinned)} · <a href="news.html">${esc(t('newsTitle'))} →</a></p>
         </details>` : '';
     const goals = [
       t('goalComp', { points: number(CONFIG.competitionPoints), quests: CONFIG.competitionQuests }),
@@ -325,9 +334,6 @@
       sections += ownerSection(t('canTake'), flower.canTake.map(canTakeItem));
       if (flower.done.length) {
         sections += ownerSection(t('doneWeek'), flower.done.map(item => `<li>${keep(item.name)}</li>`));
-      }
-      if (flower.tooHigh.length) {
-        sections += ownerSection(t('minHigh'), flower.tooHigh.map(item => `<li>${keep(item.name)} <span class="muted">${esc(t('minLabel', { n: item.minimum }))}</span></li>`));
       }
       if (flower.inactive.length) {
         sections += ownerSection(t('inactive'), flower.inactive.map(name => `<li>${keep(name)}</li>`));
@@ -504,7 +510,7 @@
       <h1>${esc(t('newsTitle'))}</h1>
       ${items.length ? items.map(item => `
         <article class="card">
-          <p class="muted small">${esc(formatDate(item.date))}${item.pinned ? ` · ${esc(t('pinned'))}` : ''}</p>
+          <p class="muted small">${esc(formatDate(item.date))}${isPinnedNow(item) ? ` · ${esc(t('pinned'))}` : ''}${autoNote(item)}</p>
           <p>${esc(announcementText(item))}</p>
         </article>`).join('') : `<p class="muted">${esc(t('noNews'))}</p>`}`;
   }

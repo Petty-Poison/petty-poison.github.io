@@ -6,9 +6,11 @@ window.SITE_DATA = {
     {
       date: '2026-12-21',
       pinned: true,
+      until: '2026-12-22T09:00:00Z',
       en: 'New competition starts Tuesday at 09:00 UTC. Please reroll anything under 25 points!',
-      tr: '',
-      id: ''
+      tr: 'Yeni yarışma Salı 09:00 UTC’de başlıyor. Lütfen 25 puanın altındaki her şeyi yenileyin!',
+      id: 'Kompetisi baru mulai Selasa pukul 09:00 UTC. Tolong reroll semua yang di bawah 25 poin!',
+      auto: ['id']
     },
     {
       date: '2026-12-14',
@@ -29,7 +31,7 @@ window.SITE_DATA = {
         { name: 'Rosalind Vex', bonus: 0, points: 30, status: 'remaining', favorite: false }
       ],
       done: [{ name: 'Velvetine', status: 'gem' }],
-      tooHigh: [],
+     
       inactive: ['Hemlock Hollow']
     },
     {
@@ -42,7 +44,7 @@ window.SITE_DATA = {
         { name: 'Lilac Lune', bonus: 0, points: 30, status: 'remaining', favorite: true }
       ],
       done: [{ name: 'Nightshade Nell', status: 'hero' }],
-      tooHigh: [],
+     
       inactive: []
     },
     {
@@ -54,7 +56,7 @@ window.SITE_DATA = {
         { name: 'Moonpetal', bonus: 0, points: 30, status: 'remaining', favorite: false },
         { name: 'Rosalind Vex', bonus: 0, points: 30, status: 'remaining', favorite: false }
       ],
-      done: [], tooHigh: [], inactive: []
+      done: [], inactive: []
     },
     {
       name: 'Dragon Chant', rarity: 'UR', points: 30, source: 'Event',
@@ -64,7 +66,7 @@ window.SITE_DATA = {
         { name: 'Lilac Lune', bonus: 0, points: 30, status: 'remaining', favorite: false },
         { name: 'Rosalind Vex', bonus: 0, points: 30, status: 'remaining', favorite: false }
       ],
-      done: [{ name: 'Foxglove Fae', status: 'gem' }], tooHigh: [], inactive: []
+      done: [{ name: 'Foxglove Fae', status: 'gem' }], inactive: []
     },
     {
       name: 'Angel of Paradise', rarity: 'UR', points: 28, source: 'Event',
@@ -75,7 +77,7 @@ window.SITE_DATA = {
         { name: 'Lilac Lune', bonus: 0, points: 28, status: 'remaining', favorite: false },
         { name: 'Rosalind Vex', bonus: 0, points: 28, status: 'remaining', favorite: false }
       ],
-      done: [], tooHigh: [{ name: 'Briarwick', minimum: 30 }], inactive: []
+      done: [], inactive: []
     },
     {
       name: 'Midnight Feather Song', rarity: 'UR', points: 28, source: 'Flower Pack',
@@ -84,7 +86,7 @@ window.SITE_DATA = {
         { name: 'Moonpetal', bonus: 2, points: 30, status: 'remaining', favorite: false },
         { name: 'Lilac Lune', bonus: 0, points: 28, status: 'remaining', favorite: false }
       ],
-      done: [{ name: 'Velvetine', status: 'gem' }], tooHigh: [{ name: 'Briarwick', minimum: 30 }], inactive: []
+      done: [{ name: 'Velvetine', status: 'gem' }], inactive: []
     },
     {
       name: 'Leo-Golden Court', rarity: 'UR', points: 28, source: 'Zodiac',
@@ -92,7 +94,7 @@ window.SITE_DATA = {
       canTake: [
         { name: 'Sablewren', bonus: 4, points: 32, status: 'standard', favorite: true }
       ],
-      done: [{ name: 'Nightshade Nell', status: 'hero' }], tooHigh: [], inactive: []
+      done: [{ name: 'Nightshade Nell', status: 'hero' }], inactive: []
     },
     {
       name: 'Hazeglow Fan', rarity: 'SSR', points: 25, source: 'Flower Pack',
@@ -100,12 +102,12 @@ window.SITE_DATA = {
       canTake: [
         { name: 'Rosalind Vex', bonus: 0, points: 25, status: 'remaining', favorite: false }
       ],
-      done: [], tooHigh: [{ name: 'Briarwick', minimum: 30 }], inactive: []
+      done: [], inactive: []
     },
     {
       name: 'Cloudwhale’s Ballad', rarity: 'UR', points: 31, source: 'Event',
       result: 'reroll', reason: 'inactiveOnly',
-      canTake: [], done: [], tooHigh: [], inactive: ['Hemlock Hollow']
+      canTake: [], done: [], inactive: ['Hemlock Hollow']
     },
     {
       name: 'Starlight Radiance', rarity: 'SSR', points: 25, source: 'Respledent Dragon Era',
@@ -116,28 +118,28 @@ window.SITE_DATA = {
         { name: 'Foxglove Fae', status: 'gem' },
         { name: 'Nightshade Nell', status: 'hero' }
       ],
-      tooHigh: [{ name: 'Thornbelle', minimum: 28 }, { name: 'Briarwick', minimum: 30 }],
+     
       inactive: ['Hemlock Hollow']
     },
     {
       name: 'Joyful Ginko Sonata', rarity: 'SSR', points: 25, source: 'Flower Pack',
       result: 'reroll', reason: 'allDone',
-      canTake: [], done: [{ name: 'Foxglove Fae', status: 'gem' }, { name: 'Velvetine', status: 'gem' }], tooHigh: [], inactive: []
+      canTake: [], done: [{ name: 'Foxglove Fae', status: 'gem' }, { name: 'Velvetine', status: 'gem' }], inactive: []
     },
     {
       name: 'Wonderland Tick-tock', rarity: 'SSR', points: 25, source: 'Flower Pack',
       result: 'reroll', reason: 'minHigher',
-      canTake: [], done: [], tooHigh: [{ name: 'Thornbelle', minimum: 28 }, { name: 'Briarwick', minimum: 30 }], inactive: []
+      canTake: [], done: [], inactive: []
     },
     {
       name: 'Purple Flameheart', rarity: 'SSR', points: 25, source: 'Flower Pack',
       result: 'reroll', reason: 'nobody',
-      canTake: [], done: [], tooHigh: [], inactive: []
+      canTake: [], done: [], inactive: []
     },
     {
       name: 'Blossom Spirit Song', rarity: 'UR', points: 28, source: 'Event',
       result: 'chat', reason: 'unsynced',
-      canTake: [], done: [], tooHigh: [], inactive: []
+      canTake: [], done: [], inactive: []
     },
     { name: 'Cyan Chrysanthemum', rarity: 'SR', points: 23, result: 'reroll', reason: 'under' },
     { name: 'Pink Hibiscus', rarity: 'SR', points: 21, result: 'reroll', reason: 'under' },

@@ -32,16 +32,14 @@ window.SITE_TEXT.en = {
   reasonNobody: 'No known owners as of {date}.',
   reasonInactiveOnly: 'Only inactive members own it.',
   reasonAllDone: 'Everyone who owns it is done this week.',
-  reasonMinHigher: 'Every owner usually does better flowers.',
-  reasonDoneOrMin: 'Every owner is done this week or usually does better flowers.',
+  reasonMinHigher: 'No available florists this week.',
+  reasonDoneOrMin: 'No available florists this week.',
   reasonUnsynced: 'Some owners aren’t in our list yet.',
-  reasonKeep: 'Likely to take it:',
+  reasonKeep: 'Available florists:',
 
-  canTake: 'Likely to take it',
+  canTake: 'Available florists',
   doneWeek: '✓ Done this week',
-  minHigh: 'Usually does better flowers',
   inactive: 'Inactive',
-  minLabel: 'does {n}+ pts',
   pts: '{n} pts',
   favorite: 'favorite',
   nobody: 'Nobody',
@@ -53,9 +51,9 @@ window.SITE_TEXT.en = {
   tabReroll: 'Reroll',
   underLine: 'Always reroll quests under {n} points.',
   repeatLine: 'If the same quest is on the board more than {n} times, you can usually reroll the extras.',
-  keepIntro: 'Leave these on the board. Someone is likely to take them.',
+  keepIntro: 'Leave these on the board. Florists are available for them.',
   emptyList: 'Nothing here right now.',
-  canTakeCount: '{n} likely to take it',
+  canTakeCount: '{n} florists',
 
   floristsTitle: 'Florists',
   floristSearch: 'Search florists',
@@ -115,5 +113,6 @@ window.SITE_TEXT.en = {
   goalReroll: 'Reroll **under {n} pts** + the **Reroll list**',
   allRequirements: 'All requirements →',
   toolReroll: 'Reroll list',
-  toolsLabel: 'Guild tools'
+  toolsLabel: 'Guild tools',
+  autoTranslated: 'Automatic translation'
 };

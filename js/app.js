@@ -562,8 +562,7 @@
     return `<dl class="leaders">${CONFIG.leadership.map(group => `
         <div class="leader-group">
           <dt>${esc(t('role_' + group.role))}</dt>
-          ${group.names.map(entry => {
-            const person = typeof entry === 'string' ? { name: entry, also: [] } : entry;
+          ${sortedBy(group.names.map(entry => typeof entry === 'string' ? { name: entry, also: [] } : entry), person => person.name).map(person => {
             const also = person.also && person.also.length ? ` <span class="muted small">${esc(t('alsoKnown', { names: person.also.join(', ') }))}</span>` : '';
             return `<dd>${keep(person.name)}${also}</dd>`;
           }).join('')}

@@ -43,7 +43,6 @@ window.SITE_TEXT.id = {
   pts: '{n} poin',
   favorite: 'favorit',
   nobody: 'Tidak ada',
-  back: '← Kembali ke pencarian',
   flowerNotFound: 'Bunga ini tidak ada di daftar kami. Tanyakan di obrolan guild.',
 
   boardTitle: 'Kompetisi Guild',

@@ -43,7 +43,6 @@ window.SITE_TEXT.tr = {
   pts: '{n} puan',
   favorite: 'favori',
   nobody: 'Kimse',
-  back: '← Aramaya dön',
   flowerNotFound: 'Bu çiçek listemizde yok. Lonca sohbetinde sorun.',
 
   boardTitle: 'Lonca Yarışması',

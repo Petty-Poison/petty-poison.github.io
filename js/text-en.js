@@ -43,7 +43,6 @@ window.SITE_TEXT.en = {
   pts: '{n} pts',
   favorite: 'favorite',
   nobody: 'Nobody',
-  back: '← Back to search',
   flowerNotFound: 'This flower isn’t in our list. Ask in guild chat.',
 
   boardTitle: 'Guild Comp',

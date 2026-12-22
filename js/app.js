@@ -325,13 +325,35 @@
       <div id="search-results" class="search-results" aria-live="polite"></div>
       ${toolGrid()}
       ${DATA ? `<p class="muted small">${esc(t('dataUpdated', { date: formatDate(DATA.updated) }))}</p>` : ''}`;
+    bindSearch();
+  }
+
+  function bindSearch(onChange) {
     const input = document.getElementById('flower-search');
     input.value = state.query;
     input.addEventListener('input', () => {
       state.query = input.value;
       renderSearchResults();
+      if (onChange) onChange();
     });
     renderSearchResults();
+    if (onChange) onChange();
+  }
+
+  function compactSearch() {
+    return `
+      <div class="search-block search-compact">
+        <label class="sr-only" for="flower-search">${esc(t('searchLabel'))}</label>
+        <input type="search" id="flower-search" autocomplete="off" spellcheck="false" placeholder="${esc(t('searchPlaceholder'))}">
+      </div>
+      <div id="search-results" class="search-results" aria-live="polite"></div>`;
+  }
+
+  function bindCompactSearch() {
+    bindSearch(() => {
+      const detail = document.getElementById('flower-detail');
+      if (detail) detail.hidden = fold(state.query.trim()).length >= 2;
+    });
   }
 
   function ownerSection(title, items) {
@@ -352,7 +374,8 @@
     const wanted = fold(new URLSearchParams(location.search).get('name'));
     const flower = DATA.flowers.find(item => fold(item.name) === wanted);
     if (!flower) {
-      main.innerHTML = `<p class="card">${esc(t('flowerNotFound'))}</p><p><a href="index.html">${esc(t('back'))}</a></p>`;
+      main.innerHTML = `${compactSearch()}<div id="flower-detail"><p class="card">${esc(t('flowerNotFound'))}</p></div>`;
+      bindCompactSearch();
       return flower;
     }
     const secondary = localName(flower) !== flower.name ? `<p class="muted" translate="no">${esc(flower.name)}</p>` : '';
@@ -369,7 +392,8 @@
       }
     }
     main.innerHTML = `
-      <p><a href="index.html">${esc(t('back'))}</a></p>
+      ${compactSearch()}
+      <div id="flower-detail">
       <div class="result-head page-head">
         <h1 translate="no">${esc(localName(flower))}</h1>
         ${chip(flower.result)}
@@ -378,7 +402,9 @@
       <p class="muted">${meta}</p>
       ${flower.result === 'keep' ? '' : `<p>${reasonHtml(flower)}</p>`}
       ${sections}
-      ${updatedLine()}`;
+      ${updatedLine()}
+      </div>`;
+    bindCompactSearch();
     return flower;
   }
 
@@ -767,7 +793,7 @@
         <label class="field-label" for="u-fav-${i}">${esc(t('favoriteN', { n: i + 1 }))}</label>
         <select id="u-fav-${i}" class="fav-select">
           <option value="">${esc(t('noFavorite'))}</option>
-          ${choices.map(name => `<option value="${esc(name)}"${picks[i] === name ? ' selected' : ''}>${esc(name)}</option>`).join('')}
+          ${choices.map(name => `<option value="${esc(name)}"${picks[i] === name ? ' selected' : ''}>${esc(localName(DATA.flowers.find(flower => flower.name === name) || { name }))}</option>`).join('')}
         </select>`).join('');
     box.querySelectorAll('.fav-select').forEach(select => {
       select.addEventListener('change', () => {

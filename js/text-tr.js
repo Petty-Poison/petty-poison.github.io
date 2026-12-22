@@ -176,5 +176,7 @@ window.SITE_TEXT.tr = {
   role_leader: 'Lider',
   role_coLeader: 'Yardımcı liderler',
   role_elder: 'Kıdemliler',
-  role_elite: 'Elit'
+  role_elite: 'Elit',
+  goalAfter: 'Her görevden sonra, yerine gelen **çöp görevi yenileyin**',
+  afterLine: 'Bir görevi tamamladıktan sonra panoya dönün ve yerine gelen yeni görevi kontrol edin. {n} puanın altındaysa veya bu listedeyse yenileyin.'
 };

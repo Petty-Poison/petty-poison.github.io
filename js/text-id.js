@@ -176,5 +176,7 @@ window.SITE_TEXT.id = {
   role_leader: 'Ketua',
   role_coLeader: 'Wakil ketua',
   role_elder: 'Tetua',
-  role_elite: 'Elite'
+  role_elite: 'Elite',
+  goalAfter: 'Setelah tiap quest, **reroll quest sampah** yang muncul di tempatnya',
+  afterLine: 'Setelah menyelesaikan quest, kembali ke papan dan periksa quest baru di tempat itu. Reroll jika di bawah {n} poin atau ada di daftar ini.'
 };

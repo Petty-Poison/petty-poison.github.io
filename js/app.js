@@ -125,8 +125,24 @@
     return `<span class="chip ${cls}">${esc(t(key))}</span>`;
   }
 
+  function byName(a, b) {
+    return a.localeCompare(b, CONFIG.locales[state.lang], { sensitivity: 'base' });
+  }
+
+  function sortedBy(items, getName) {
+    return items.slice().sort((a, b) => byName(getName(a), getName(b)));
+  }
+
+  function favoriteMark() {
+    return `<span class="fav-mark" title="${esc(t('favorite'))}"><span aria-hidden="true">🥰</span><span class="sr-only">${esc(t('favorite'))}</span></span>`;
+  }
+
+  function favoriteKey() {
+    return `<span class="muted fav-key" aria-hidden="true">🥰 = ${esc(t('favorite'))}</span>`;
+  }
+
   function nameList(names) {
-    return names.map(keep).join(', ');
+    return names.slice().sort(byName).map(keep).join(', ');
   }
 
   function reasonHtml(flower) {
@@ -271,7 +287,8 @@
         </details>` : '';
     const goals = [
       t('goalComp', { points: number(CONFIG.competitionPoints), quests: CONFIG.competitionQuests }),
-      t('goalReroll', { n: CONFIG.rerollBelow })
+      t('goalReroll', { n: CONFIG.rerollBelow }),
+      t('goalAfter')
     ];
     return `
       <section class="card comp-card" aria-label="${esc(t('boardTitle'))}">
@@ -327,8 +344,8 @@
 
   function canTakeItem(owner) {
     const bonus = owner.bonus ? `<span class="bonus">🎀+${owner.bonus} →</span> ` : '';
-    const favorite = owner.favorite ? `<span class="tag">🥰 ${esc(t('favorite'))}</span>` : '';
-    return `<li><span class="owner-name">${keep(owner.name)}</span> <span>${bonus}${esc(t('pts', { n: owner.points }))}</span> ${favorite}</li>`;
+    const favorite = owner.favorite ? favoriteMark() : '';
+    return `<li><span class="owner-name">${keep(owner.name)}${favorite}</span> <span>${bonus}${esc(t('pts', { n: owner.points }))}</span></li>`;
   }
 
   function renderFlower(main) {
@@ -342,12 +359,13 @@
     const meta = [flower.rarity, t('pts', { n: flower.points }), flower.source].filter(Boolean).map(esc).join(' · ');
     let sections = '';
     if (flower.canTake) {
-      sections += ownerSection(t('canTake'), flower.canTake.map(canTakeItem));
+      sections += ownerSection(t('canTake'), sortedBy(flower.canTake, item => item.name).map(canTakeItem));
+      if (flower.canTake.some(owner => owner.favorite)) sections = sections.replace(/<\/section>$/, `<p class="small">${favoriteKey()}</p></section>`);
       if (flower.done.length) {
-        sections += ownerSection(t('doneWeek'), flower.done.map(item => `<li>${keep(item.name)}</li>`));
+        sections += ownerSection(t('doneWeek'), sortedBy(flower.done, item => item.name).map(item => `<li>${keep(item.name)}</li>`));
       }
       if (flower.inactive.length) {
-        sections += ownerSection(t('inactive'), flower.inactive.map(name => `<li>${keep(name)}</li>`));
+        sections += ownerSection(t('inactive'), sortedBy(flower.inactive, name => name).map(name => `<li>${keep(name)}</li>`));
       }
     }
     main.innerHTML = `
@@ -393,6 +411,7 @@
       intro = `
         <div class="card under-line">
           <p><strong>${esc(t('underLine', { n: CONFIG.rerollBelow }))}</strong></p>
+          <p>${esc(t('afterLine', { n: CONFIG.rerollBelow }))}</p>
           <p>${esc(t('repeatLine', { n: CONFIG.repeatLimit }))}</p>
         </div>`;
     }
@@ -438,11 +457,7 @@
   }
 
   function floristOrder(a, b) {
-    for (const rarity of CONFIG.rarityOrder) {
-      const diff = ((b.rarityPoints || {})[rarity] || 0) - ((a.rarityPoints || {})[rarity] || 0);
-      if (diff) return diff;
-    }
-    return a.name.localeCompare(b.name);
+    return byName(a.name, b.name);
   }
 
   function floristRow(florist) {
@@ -451,9 +466,8 @@
       <ol class="top-flowers">
         ${florist.top.map(flower => `
           <li>
-            <span translate="no">${esc(localName(DATA.flowers.find(item => item.name === flower.name) || flower))}</span>
+            <span><span translate="no">${esc(localName(DATA.flowers.find(item => item.name === flower.name) || flower))}</span>${flower.favorite ? favoriteMark() : ''}</span>
             <span class="muted">${flower.bonus ? `🎀+${flower.bonus} → ` : ''}${esc(t('pts', { n: flower.points }))}</span>
-            ${flower.favorite ? `<span class="tag">🥰 ${esc(t('favorite'))}</span>` : ''}
           </li>`).join('')}
       </ol>` : '';
     return `
@@ -465,7 +479,7 @@
           </summary>
           <div class="florist-detail">
             <p class="small muted">${esc(minimum)}</p>
-            ${florist.top.length ? `<p class="small"><strong>${esc(t('topFlowers'))}</strong></p>` : ''}
+            ${florist.top.length ? `<p class="small top-head"><strong>${esc(t('topFlowers'))}</strong>${florist.top.some(flower => flower.favorite) ? favoriteKey() : ''}</p>` : ''}
             ${top}
           </div>
         </details>
@@ -642,7 +656,7 @@
   }
 
   function nameOptions(selected, extra) {
-    const names = DATA.florists.map(item => item.name).sort((a, b) => a.localeCompare(b, CONFIG.locales[state.lang]));
+    const names = DATA.florists.map(item => item.name).sort(byName);
     return `<option value="">${esc(t('chooseName'))}</option>` +
       names.map(name => `<option value="${esc(name)}"${name === selected ? ' selected' : ''}>${esc(name)}</option>`).join('') +
       (extra || '');

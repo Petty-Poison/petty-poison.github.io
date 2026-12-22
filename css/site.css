@@ -790,3 +790,7 @@ textarea:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .leaders dd { display: inline; margin: 0; font-weight: 600; }
 .leaders dd + dd::before { content: " · "; color: var(--muted); font-weight: 400; }
 .leaders dd > [translate="no"] { white-space: nowrap; }
+.fav-mark { margin-left: 0.25em; white-space: nowrap; }
+.top-head .fav-key { padding-right: 0.25rem; }
+.top-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
+.fav-key { font-weight: 400; }

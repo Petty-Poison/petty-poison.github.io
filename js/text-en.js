@@ -177,5 +177,7 @@ window.SITE_TEXT.en = {
   role_leader: 'Leader',
   role_coLeader: 'Co-Leaders',
   role_elder: 'Elders',
-  role_elite: 'Elite'
+  role_elite: 'Elite',
+  goalAfter: 'After each quest, **reroll trash** that lands in its spot',
+  afterLine: 'After you complete a quest, go back to the board and check the new quest in that spot. Reroll it if it’s under {n} points or on this list.'
 };

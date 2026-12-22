@@ -3,7 +3,7 @@
   const TEXT = window.SITE_TEXT;
   const USE_SAMPLE = new URLSearchParams(location.search).has('sample') || !CONFIG.dataUrl;
   const DATA_KEY = 'siteData';
-  const DATA_PAGES = ['flower', 'board', 'florists', 'news'];
+  const DATA_PAGES = ['flower', 'board', 'florists', 'news', 'update', 'contact'];
   const FETCH_PAGES = DATA_PAGES.concat('home');
   let DATA = null;
   let dataProblem = '';
@@ -544,6 +544,18 @@
     });
   }
 
+  function leadershipList() {
+    return `<dl class="leaders">${CONFIG.leadership.map(group => `
+        <div class="leader-group">
+          <dt>${esc(t('role_' + group.role))}</dt>
+          ${group.names.map(entry => {
+            const person = typeof entry === 'string' ? { name: entry, also: [] } : entry;
+            const also = person.also && person.also.length ? ` <span class="muted small">${esc(t('alsoKnown', { names: person.also.join(', ') }))}</span>` : '';
+            return `<dd>${keep(person.name)}${also}</dd>`;
+          }).join('')}
+        </div>`).join('')}</dl>`;
+  }
+
   function renderRequirements(main) {
     const sister = CONFIG.sisterGuild
       ? t('reqSisterNamed', { name: CONFIG.sisterGuild })
@@ -578,13 +590,427 @@
         <h2>${esc(t('reqHelpTitle'))}</h2>
         <p>${rich(t('reqHelp'))}</p>
         <p><a href="contact.html">${esc(t('moreContact'))} →</a></p>
+      </section>
+      <section class="card" id="leadership">
+        <h2>${esc(t('leadershipTitle'))}</h2>
+        <p>${esc(t('leadershipIntro'))}</p>
+        ${leadershipList()}
       </section>`;
   }
 
-  function renderSoon(main, titleKey) {
+  const updateForm = { name: '', details: null, loading: false, failed: false, chosen: [], minimum: '', favorites: null, search: '', sent: false };
+  const contactForm = { name: '', topic: 'question', message: '', sent: false };
+
+  function requestJson(url, options) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), CONFIG.dataTimeout);
+    return fetch(url, Object.assign({ signal: controller.signal, cache: 'no-store' }, options))
+      .then(response => {
+        if (!response.ok) throw new Error('status');
+        return response.text();
+      })
+      .then(text => {
+        const value = JSON.parse(text);
+        if (!value || value.service !== 'petty-poison' || typeof value.ok !== 'boolean') throw new Error('shape');
+        return value;
+      })
+      .finally(() => clearTimeout(timer));
+  }
+
+  function postForm(payload) {
+    if (USE_SAMPLE) return Promise.resolve({ ok: true, service: 'petty-poison' });
+    return requestJson(CONFIG.dataUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    });
+  }
+
+  function loadFlorist(name) {
+    if (USE_SAMPLE) {
+      const florist = DATA.florists.find(item => item.name === name);
+      return Promise.resolve({
+        ok: true,
+        florist: {
+          name,
+          minimum: florist ? florist.minimum : '',
+          flowers: (florist ? florist.top : []).map(flower => ({ name: flower.name, points: flower.points - flower.bonus, bonus: flower.bonus, favorite: flower.favorite, pending: false }))
+        }
+      });
+    }
+    return requestJson(`${CONFIG.dataUrl}?florist=${encodeURIComponent(name)}`);
+  }
+
+  function nameOptions(selected, extra) {
+    const names = DATA.florists.map(item => item.name).sort((a, b) => a.localeCompare(b, CONFIG.locales[state.lang]));
+    return `<option value="">${esc(t('chooseName'))}</option>` +
+      names.map(name => `<option value="${esc(name)}"${name === selected ? ' selected' : ''}>${esc(name)}</option>`).join('') +
+      (extra || '');
+  }
+
+  function honeypot() {
+    return `<div class="hp" aria-hidden="true"><label for="hp-website">Website</label><input type="text" id="hp-website" tabindex="-1" autocomplete="off"></div>`;
+  }
+
+  function sentCard(titleKey, bodyKey) {
+    return `<div class="card sent-card" role="status" tabindex="-1" id="sent-card">
+        <p><strong>${esc(t(titleKey))}</strong></p>
+        <p>${esc(t(bodyKey, { name: CONFIG.contactName }))}</p>
+      </div>`;
+  }
+
+  function sendError(error) {
+    if (error === 'busy') return t('sendBusy');
+    if (error === 'florist') return t('sendFlorist');
+    return t('sendFailed');
+  }
+
+  function ownedFlower(name) {
+    const details = updateForm.details;
+    return details ? details.flowers.find(flower => fold(flower.name) === fold(name)) : null;
+  }
+
+  function flowerPoints(name) {
+    const flower = DATA.flowers.find(item => fold(item.name) === fold(name));
+    return flower ? flower.points : (ownedFlower(name) || {}).points || 0;
+  }
+
+  function currentFavorites() {
+    return updateForm.details ? updateForm.details.flowers.filter(flower => flower.favorite).map(flower => flower.name).slice(0, 3) : [];
+  }
+
+  function favoriteChoices() {
+    const names = (updateForm.details ? updateForm.details.flowers.map(flower => flower.name) : [])
+      .concat(updateForm.chosen.map(item => item.name));
+    return Array.from(new Set(names)).sort((a, b) => flowerPoints(b) - flowerPoints(a) || a.localeCompare(b));
+  }
+
+  function bonusSelect(id, value, label) {
+    return `<label class="sr-only" for="${id}">${esc(label)}</label>
+      <select id="${id}" class="bonus-select">${[0, 1, 2, 3, 4].map(n => `<option value="${n}"${n === value ? ' selected' : ''}>${esc(n ? `🎀 +${n}` : t('noBonus'))}</option>`).join('')}</select>`;
+  }
+
+  function renderPickResults() {
+    const box = document.getElementById('u-results');
+    if (!box) return;
+    const q = updateForm.search.trim();
+    if (fold(q).length < 2) {
+      box.innerHTML = '';
+      return;
+    }
+    const matches = findFlowers(q).slice(0, 8);
+    box.innerHTML = matches.length ? matches.map(flower => {
+      const owned = ownedFlower(flower.name);
+      const added = updateForm.chosen.some(item => fold(item.name) === fold(flower.name));
+      const tag = added ? t('added') : owned ? t('haveIt', { n: owned.bonus }) : '';
+      return `<li><button type="button" class="pick-button" data-pick="${esc(flower.name)}"${added ? ' disabled' : ''}>
+          <span translate="no">${esc(localName(flower))}</span>
+          <span class="muted small">${esc(t('pts', { n: flower.points }))}${tag ? ` · ${esc(tag)}` : ''}</span>
+        </button></li>`;
+    }).join('') : `<li class="muted">${esc(t('noMatchForm'))}</li>`;
+    box.querySelectorAll('[data-pick]').forEach(button => {
+      button.addEventListener('click', () => {
+        const name = button.dataset.pick;
+        const owned = ownedFlower(name);
+        updateForm.chosen.push({ name, bonus: owned ? owned.bonus : 0 });
+        renderChosen();
+        renderPickResults();
+        renderFavoriteSelects();
+      });
+    });
+  }
+
+  function renderChosen() {
+    const box = document.getElementById('u-chosen');
+    if (!box) return;
+    document.getElementById('u-chosen-count').textContent = `(${updateForm.chosen.length})`;
+    box.innerHTML = updateForm.chosen.length ? updateForm.chosen.map((item, i) => {
+      const flower = DATA.flowers.find(entry => fold(entry.name) === fold(item.name)) || { name: item.name };
+      const owned = ownedFlower(item.name);
+      return `<li class="chosen-item">
+          <span class="chosen-name"><span translate="no">${esc(localName(flower))}</span>
+            <span class="tag">${esc(owned ? t('changeBonus') : t('newFlower'))}</span></span>
+          ${bonusSelect(`u-bonus-${i}`, item.bonus, t('bonusFor', { name: item.name }))}
+          <button type="button" class="remove-button" data-remove="${i}" aria-label="${esc(t('removeFlower', { name: item.name }))}">✕</button>
+        </li>`;
+    }).join('') : `<li class="muted">${esc(t('nothingAdded'))}</li>`;
+    box.querySelectorAll('.bonus-select').forEach((select, i) => {
+      select.addEventListener('change', () => { updateForm.chosen[i].bonus = Number(select.value); });
+    });
+    box.querySelectorAll('[data-remove]').forEach(button => {
+      button.addEventListener('click', () => {
+        updateForm.chosen.splice(Number(button.dataset.remove), 1);
+        renderChosen();
+        renderPickResults();
+        renderFavoriteSelects();
+        document.getElementById('u-search').focus();
+      });
+    });
+  }
+
+  function renderFavoriteSelects() {
+    const box = document.getElementById('u-favorites');
+    if (!box) return;
+    const picks = updateForm.favorites || currentFavorites();
+    const choices = favoriteChoices();
+    box.innerHTML = [0, 1, 2].map(i => `
+        <label class="field-label" for="u-fav-${i}">${esc(t('favoriteN', { n: i + 1 }))}</label>
+        <select id="u-fav-${i}" class="fav-select">
+          <option value="">${esc(t('noFavorite'))}</option>
+          ${choices.map(name => `<option value="${esc(name)}"${picks[i] === name ? ' selected' : ''}>${esc(name)}</option>`).join('')}
+        </select>`).join('');
+    box.querySelectorAll('.fav-select').forEach(select => {
+      select.addEventListener('change', () => {
+        updateForm.favorites = Array.from(box.querySelectorAll('.fav-select')).map(item => item.value);
+      });
+    });
+  }
+
+  function renderUpdateBody() {
+    const box = document.getElementById('u-body');
+    if (!box) return;
+    if (!updateForm.name) {
+      box.innerHTML = '';
+      return;
+    }
+    if (updateForm.loading) {
+      box.innerHTML = `<p class="muted" role="status">${esc(t('loadingFlowers'))}</p>`;
+      return;
+    }
+    if (updateForm.failed || !updateForm.details) {
+      box.innerHTML = `<div class="card data-problem" role="alert"><p>${esc(t('flowersFailed'))}</p>
+        <button type="button" class="button-primary" id="u-retry">${esc(t('tryAgain'))}</button></div>`;
+      document.getElementById('u-retry').addEventListener('click', () => chooseUpdateName(updateForm.name));
+      return;
+    }
+    const details = updateForm.details;
+    const minimumNow = details.minimum === '' ? t('minimumNone') : t('minimumNow', { n: details.minimum });
+    box.innerHTML = `
+      <p class="muted">${esc(t('youHave', { n: details.flowers.length }))}</p>
+      <fieldset class="card form-section">
+        <legend>${esc(t('addFlowers'))}</legend>
+        <p class="muted small">${esc(t('addHelp'))}</p>
+        <label class="field-label" for="u-search">${esc(t('searchFlowers'))}</label>
+        <input type="search" id="u-search" autocomplete="off" spellcheck="false" placeholder="${esc(t('searchPlaceholder'))}">
+        <ul id="u-results" class="pick-list" aria-live="polite"></ul>
+        <h3 class="chosen-title">${esc(t('yourChanges'))} <span id="u-chosen-count" class="muted small"></span></h3>
+        <ul id="u-chosen" class="chosen-list"></ul>
+      </fieldset>
+      <fieldset class="card form-section">
+        <legend>${esc(t('minimumTitle'))}</legend>
+        <label class="field-label" for="u-min">${esc(t('minimumLabel'))}</label>
+        <input type="number" id="u-min" inputmode="numeric" min="0" max="99" step="1" value="${esc(updateForm.minimum)}">
+        <p class="muted small">${esc(minimumNow)} ${esc(t('minimumHelp'))}</p>
+      </fieldset>
+      <fieldset class="card form-section">
+        <legend>${esc(t('favoritesTitle'))}</legend>
+        <p class="muted small">${esc(t('favoritesHelp'))}</p>
+        <div id="u-favorites"></div>
+      </fieldset>
+      <button type="submit" class="button-primary" id="u-send">${esc(t('sendUpdate'))}</button>
+      <p id="u-status" class="notice" role="status" aria-live="polite"></p>`;
+    const search = document.getElementById('u-search');
+    search.value = updateForm.search;
+    search.addEventListener('input', () => {
+      updateForm.search = search.value;
+      renderPickResults();
+    });
+    document.getElementById('u-min').addEventListener('input', event => { updateForm.minimum = event.target.value; });
+    renderPickResults();
+    renderChosen();
+    renderFavoriteSelects();
+  }
+
+  function chooseUpdateName(name) {
+    updateForm.name = name;
+    updateForm.details = null;
+    updateForm.failed = false;
+    updateForm.chosen = [];
+    updateForm.favorites = null;
+    updateForm.minimum = '';
+    if (!name) {
+      renderUpdateBody();
+      return;
+    }
+    save('myName', name);
+    updateForm.loading = true;
+    renderUpdateBody();
+    loadFlorist(name)
+      .then(result => {
+        if (!result.ok || !result.florist || !Array.isArray(result.florist.flowers)) throw new Error('shape');
+        if (updateForm.name !== name) return;
+        updateForm.details = result.florist;
+      })
+      .catch(() => {
+        if (updateForm.name === name) updateForm.failed = true;
+      })
+      .finally(() => {
+        if (updateForm.name !== name) return;
+        updateForm.loading = false;
+        renderUpdateBody();
+      });
+  }
+
+  function submitUpdate(event) {
+    event.preventDefault();
+    const status = document.getElementById('u-status');
+    const button = document.getElementById('u-send');
+    if (!status || !button) return;
+    const details = updateForm.details;
+    const minimumText = String(updateForm.minimum).trim();
+    const minimum = minimumText === '' || Number(minimumText) === details.minimum ? '' : Number(minimumText);
+    if (minimum !== '' && !(Number.isInteger(minimum) && minimum >= 0 && minimum <= 99)) {
+      status.textContent = t('minimumInvalid');
+      document.getElementById('u-min').focus();
+      return;
+    }
+    const picks = (updateForm.favorites || currentFavorites()).filter(Boolean);
+    const unique = Array.from(new Set(picks));
+    const favoritesChanged = unique.length > 0 && unique.slice().sort().join('|') !== currentFavorites().slice().sort().join('|');
+    const changes = updateForm.chosen.filter(item => {
+      const owned = ownedFlower(item.name);
+      return !owned || owned.bonus !== item.bonus;
+    });
+    if (!changes.length && minimum === '' && !favoritesChanged) {
+      status.textContent = t('nothingToSend');
+      return;
+    }
+    button.disabled = true;
+    status.textContent = t('sending');
+    postForm({
+      action: 'updateFlowers',
+      florist: updateForm.name,
+      flowers: changes.map(item => ({ name: item.name, bonus: item.bonus })),
+      minimum,
+      favorites: favoritesChanged ? unique : null,
+      website: document.getElementById('hp-website').value
+    })
+      .then(result => {
+        if (!result.ok) {
+          status.textContent = sendError(result.error);
+          button.disabled = false;
+          return;
+        }
+        updateForm.sent = true;
+        updateForm.search = '';
+        render();
+        const card = document.getElementById('sent-card');
+        if (card) card.focus();
+        chooseUpdateName(updateForm.name);
+      })
+      .catch(() => {
+        status.textContent = t('sendFailed');
+        button.disabled = false;
+      });
+  }
+
+  function renderUpdate(main) {
+    if (!updateForm.name && !updateForm.loading) {
+      const saved = readSaved('myName');
+      if (saved && DATA.florists.some(item => item.name === saved)) {
+        updateForm.name = saved;
+        setTimeout(() => chooseUpdateName(saved), 0);
+        updateForm.loading = true;
+      }
+    }
     main.innerHTML = `
-      <h1>${esc(t(titleKey))}</h1>
-      <p class="card"><strong>${esc(t('comingSoon'))}.</strong> ${esc(t('formSoon', { name: CONFIG.contactName }))}</p>`;
+      <h1>${esc(t('updateFlowers'))}</h1>
+      <p>${esc(t('updateIntro', { name: CONFIG.contactName }))}</p>
+      ${updateForm.sent ? sentCard('updateSentTitle', 'updateSentBody') : ''}
+      <form id="update-form" class="site-form" novalidate>
+        <label class="field-label" for="u-name">${esc(t('yourName'))}</label>
+        <select id="u-name">${nameOptions(updateForm.name)}</select>
+        <p class="muted small">${esc(t('notListed'))}</p>
+        <div id="u-body"></div>
+        ${honeypot()}
+      </form>`;
+    document.getElementById('u-name').addEventListener('change', event => {
+      updateForm.sent = false;
+      const card = document.getElementById('sent-card');
+      if (card) card.remove();
+      chooseUpdateName(event.target.value);
+    });
+    document.getElementById('update-form').addEventListener('submit', submitUpdate);
+    renderUpdateBody();
+  }
+
+  function renderContact(main) {
+    if (!contactForm.name) {
+      const saved = readSaved('myName');
+      if (saved && DATA.florists.some(item => item.name === saved)) contactForm.name = saved;
+    }
+    const topics = [['question', 'topicQuestion'], ['problem', 'topicProblem'], ['break', 'topicBreak'], ['other', 'topicOther']];
+    main.innerHTML = `
+      <h1>${esc(t('moreContact'))}</h1>
+      <p>${esc(t('contactIntro'))} <a href="requirements.html#leadership">${esc(t('seeLeadership'))}</a></p>
+      ${contactForm.sent ? sentCard('contactSentTitle', 'contactSentBody') : ''}
+      <form id="contact-form" class="site-form" novalidate>
+        <label class="field-label" for="c-name">${esc(t('yourName'))}</label>
+        <select id="c-name">${nameOptions(contactForm.name, `<option value="__anonymous"${contactForm.name === '__anonymous' ? ' selected' : ''}>${esc(t('preferNot'))}</option>`)}</select>
+        <label class="field-label" for="c-topic">${esc(t('topicLabel'))}</label>
+        <select id="c-topic">${topics.map(([id, key]) => `<option value="${id}"${contactForm.topic === id ? ' selected' : ''}>${esc(t(key))}</option>`).join('')}</select>
+        <label class="field-label" for="c-message">${esc(t('messageLabel'))}</label>
+        <textarea id="c-message" rows="6" maxlength="1500"></textarea>
+        <p class="muted small" id="c-count" aria-live="off"></p>
+        ${honeypot()}
+        <button type="submit" class="button-primary" id="c-send">${esc(t('sendMessage'))}</button>
+        <p id="c-status" class="notice" role="status" aria-live="polite"></p>
+      </form>`;
+    const message = document.getElementById('c-message');
+    const count = document.getElementById('c-count');
+    message.value = contactForm.message;
+    const updateCount = () => { count.textContent = t('charCount', { n: message.value.length, max: 1500 }); };
+    updateCount();
+    message.addEventListener('input', () => {
+      contactForm.message = message.value;
+      updateCount();
+      document.getElementById('c-status').textContent = '';
+    });
+    document.getElementById('c-name').addEventListener('change', event => { contactForm.name = event.target.value; });
+    document.getElementById('c-topic').addEventListener('change', event => { contactForm.topic = event.target.value; });
+    document.getElementById('contact-form').addEventListener('submit', event => {
+      event.preventDefault();
+      const status = document.getElementById('c-status');
+      const button = document.getElementById('c-send');
+      if (!contactForm.name) {
+        status.textContent = t('chooseNameFirst');
+        document.getElementById('c-name').focus();
+        return;
+      }
+      if (!contactForm.message.trim()) {
+        status.textContent = t('messageEmpty');
+        message.focus();
+        return;
+      }
+      const anonymous = contactForm.name === '__anonymous';
+      if (!anonymous) save('myName', contactForm.name);
+      button.disabled = true;
+      status.textContent = t('sending');
+      postForm({
+        action: 'contact',
+        anonymous,
+        name: anonymous ? '' : contactForm.name,
+        topic: contactForm.topic,
+        message: contactForm.message,
+        website: document.getElementById('hp-website').value
+      })
+        .then(result => {
+          if (!result.ok) {
+            status.textContent = sendError(result.error);
+            button.disabled = false;
+            return;
+          }
+          contactForm.message = '';
+          contactForm.sent = true;
+          render();
+          const card = document.getElementById('sent-card');
+          if (card) card.focus();
+        })
+        .catch(() => {
+          status.textContent = t('sendFailed');
+          button.disabled = false;
+        });
+    });
   }
 
   const PAGES = {
@@ -595,8 +1021,8 @@
     news: [renderNews, 'newsTitle'],
     more: [renderMore, 'moreTitle'],
     requirements: [renderRequirements, 'reqTitle'],
-    update: [main => renderSoon(main, 'updateFlowers'), 'updateFlowers'],
-    contact: [main => renderSoon(main, 'moreContact'), 'moreContact']
+    update: [renderUpdate, 'updateFlowers'],
+    contact: [renderContact, 'moreContact']
   };
 
   function isSiteData(value) {

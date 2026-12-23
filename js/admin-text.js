@@ -82,7 +82,7 @@ window.ADMIN_TEXT = {
   status_Standard: 'Standard ✓',
   status_Gem: 'Gem ✓',
   status_Hero: 'Hero ✓',
-  flowersIntro: 'Mark a flower to always Keep or always Reroll, whatever the normal rules say. Normal follows the rules again.',
+  flowersIntro: 'Choose Keep or Reroll to override the reroll list for a flower. Choose Normal to undo.',
   flowersSearch: 'Search flowers',
   flowersOverridden: 'Marked by leadership',
   flowersNoOverrides: 'No flowers are marked. Search to find one.',

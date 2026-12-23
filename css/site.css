@@ -800,13 +800,10 @@ textarea:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .admin-view-site { font-weight: 600; }
 .admin-top { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
 .admin-top h1 { margin: 0; }
-.admin-tabs { display: grid; grid-template-columns: repeat(6, 1fr); margin-top: 1rem; margin-bottom: 0; }
-.admin-tabs button { grid-column: span 2; white-space: nowrap; padding: 0.5rem 0.25rem; }
-.admin-tabs button:nth-child(n + 4) { grid-column: span 3; }
-@media (min-width: 34rem) {
-  .admin-tabs { grid-template-columns: repeat(5, 1fr); }
-  .admin-tabs button,
-  .admin-tabs button:nth-child(n + 4) { grid-column: auto; }
+.admin-tabs { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 1rem; margin-bottom: 0; }
+.admin-tabs button { white-space: nowrap; padding: 0.5rem 0.25rem; }
+@media (min-width: 40rem) {
+  .admin-tabs { grid-template-columns: repeat(6, 1fr); }
 }
 .tab-count { display: inline-block; min-width: 1.4em; margin-left: 0.25rem; padding: 0 0.35em; border-radius: 999px; background: var(--highlight); color: var(--bg, #1a1426); font-size: 0.8em; font-weight: 700; line-height: 1.4; }
 .admin-notice:empty { min-height: 0.5rem; }
@@ -848,3 +845,8 @@ textarea:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .member-row.is-inactive strong { color: var(--muted); }
 .admin-footer { margin-top: 2rem; text-align: center; }
 #member-search { margin-bottom: 0.25rem; }
+#flower-search { margin-bottom: 0.5rem; }
+.flower-row { flex-wrap: wrap; }
+.flower-row > div:first-child { flex: 1 1 12rem; }
+.override-field { flex: 0 0 10rem; }
+.override-field .field-label { margin: 0 0 0.125rem; }

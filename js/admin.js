@@ -4,10 +4,12 @@
   const KEY_STORE = 'adminKey';
   const TAB_STORE = 'adminTab';
   const REQUEST_TIMEOUT = 90000;
+  const FLOWER_LIMIT = 30;
   const TABS = [
     ['inbox', 'tabInbox'],
     ['paste', 'tabPaste'],
     ['import', 'tabImport'],
+    ['flowers', 'tabFlowers'],
     ['news', 'tabNews'],
     ['members', 'tabMembers']
   ];
@@ -23,6 +25,7 @@
     importResult: '',
     draft: emptyDraft(),
     memberQuery: '',
+    flowerQuery: '',
     newMember: ''
   };
 
@@ -279,8 +282,57 @@
         </article>`).join('') : `<p class="muted">${esc(t('newsNone'))}</p>`}`;
   }
 
+  function fold(value) {
+    return String(value).toLocaleLowerCase('en').normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
+  }
+
+  function resultChip(flower) {
+    const kind = { Keep: 'chip-keep', Reroll: 'chip-reroll' }[flower.result] || 'chip-neutral';
+    const label = TEXT['result_' + flower.result] ? t('result_' + flower.result) : flower.result;
+    return label ? `<span class="chip ${kind}">${esc(label)}</span>` : '';
+  }
+
+  function flowerRows() {
+    const q = fold(state.flowerQuery.trim());
+    const all = state.data.flowers;
+    let list = q ? all.filter(flower => fold(flower.name).includes(q)) : all.filter(flower => flower.override);
+    list = list.slice().sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
+    const extra = list.length > FLOWER_LIMIT ? list.length - FLOWER_LIMIT : 0;
+    list = list.slice(0, FLOWER_LIMIT);
+    if (!list.length) return `<p class="muted">${esc(t(q ? 'flowersNoMatch' : 'flowersNoOverrides'))}</p>`;
+    return `
+      ${q ? '' : `<h2>${esc(t('flowersOverridden'))}</h2>`}
+      <ul class="member-list">${list.map(flower => {
+        const id = 'flower-' + encodeURIComponent(flower.name).replace(/[^a-zA-Z0-9]/g, '_');
+        const reason = flower.override ? t('flowersSetHere') : flower.reason;
+        const details = [flower.points !== '' ? t('pointsShort', { n: flower.points }) : '', reason, flower.willing ? t('willingLine', { list: flower.willing }) : ''].filter(Boolean);
+        return `
+        <li class="member-row flower-row">
+          <div>
+            <strong translate="no">${esc(flower.name)}</strong> ${resultChip(flower)}
+            <p class="muted small">${esc(details.join(' · '))}</p>
+          </div>
+          <div class="override-field">
+            <label class="field-label small" for="${id}">${esc(t('overrideLabel'))}</label>
+            <select id="${id}" data-override="${esc(flower.name)}">
+              ${[['', 'overrideNormal'], ['Keep', 'overrideKeep'], ['Reroll', 'overrideReroll']].map(([value, key]) =>
+                `<option value="${value}"${flower.override === value ? ' selected' : ''}>${esc(t(key))}</option>`).join('')}
+            </select>
+          </div>
+        </li>`;
+      }).join('')}</ul>
+      ${extra ? `<p class="muted small">${esc(t('flowersMore', { n: extra }))}</p>` : ''}`;
+  }
+
+  function flowersPanel() {
+    return `
+      <p class="muted small">${esc(t('flowersIntro'))}</p>
+      <label class="field-label" for="flower-search">${esc(t('flowersSearch'))}</label>
+      <input type="search" id="flower-search" autocomplete="off" spellcheck="false" value="${esc(state.flowerQuery)}">
+      <div id="flower-rows">${flowerRows()}</div>`;
+  }
+
   function memberRows() {
-    const fold = value => String(value).toLocaleLowerCase('en').normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
     const q = fold(state.memberQuery.trim());
     const members = state.data.members
       .filter(member => !q || fold(member.name).includes(q))
@@ -323,6 +375,7 @@
       inbox: inboxPanel,
       paste: pastePanel,
       import: importPanel,
+      flowers: flowersPanel,
       news: newsPanel,
       members: membersPanel
     }[state.tab]();
@@ -508,6 +561,16 @@
       });
     });
 
+    const flowerSearch = document.getElementById('flower-search');
+    if (flowerSearch) {
+      flowerSearch.addEventListener('input', () => {
+        state.flowerQuery = flowerSearch.value;
+        document.getElementById('flower-rows').innerHTML = flowerRows();
+        bindOverrides();
+      });
+      bindOverrides();
+    }
+
     const memberForm = document.getElementById('member-form');
     if (memberForm) {
       const name = document.getElementById('member-name');
@@ -530,6 +593,13 @@
       });
       bindMemberToggles();
     }
+  }
+
+  function bindOverrides() {
+    main.querySelectorAll('[data-override]').forEach(select => {
+      if (state.busy) select.disabled = true;
+      select.addEventListener('change', () => run('setOverride', { name: select.dataset.override, value: select.value }));
+    });
   }
 
   function bindMemberToggles() {

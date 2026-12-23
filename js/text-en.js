@@ -17,7 +17,7 @@ window.SITE_TEXT.en = {
   searchPlaceholder: 'Type a flower name…',
   guideQuests: 'Keep and Reroll lists for this comp.',
   guideFlorists: 'Members, their flowers, and quest status.',
-  guideUpdate: 'Not on Discord? Send your new flowers and bonuses here.',
+  guideUpdate: 'Not on Discord? Update your flowers here.',
   guideNews: 'Comp news and announcements from leadership.',
   searchHint: 'Type at least 2 letters.',
   noMatch: 'Not found. Ask in guild chat.',
@@ -62,7 +62,7 @@ window.SITE_TEXT.en = {
   noMinimum: 'No minimum',
   noFlorists: 'No florists match.',
 
-  newsTitle: 'Announcements',
+  newsTitle: 'News',
   noNews: 'No announcements yet.',
 
 
@@ -102,7 +102,7 @@ window.SITE_TEXT.en = {
   inHourOne: 'in 1 hour',
   inHour: 'in less than an hour',
   goalComp: '**{points} pts** · all **{quests} quests** 💎',
-  goalReroll: 'Reroll **under {n} pts** + the **Reroll list**',
+  goalReroll: 'Reroll **under {n} pts** + the [[Reroll list]]',
   allRequirements: 'All requirements →',
   toolsLabel: 'Guild tools',
   autoTranslated: 'Automatic translation',

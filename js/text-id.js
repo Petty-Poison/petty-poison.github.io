@@ -17,7 +17,7 @@ window.SITE_TEXT.id = {
   searchPlaceholder: 'Ketik nama bunga…',
   guideQuests: 'Daftar Simpan dan Reroll untuk kompetisi ini.',
   guideFlorists: 'Anggota, bunga mereka, dan status misi.',
-  guideUpdate: 'Tidak bisa memakai Discord? Kirim bunga dan bonus barumu di sini.',
+  guideUpdate: 'Tidak bisa memakai Discord? Perbarui bungamu di sini.',
   guideNews: 'Kabar kompetisi dan pengumuman dari pengurus.',
   searchHint: 'Ketik minimal 2 huruf.',
   noMatch: 'Tidak ditemukan. Tanyakan di obrolan guild.',
@@ -62,7 +62,7 @@ window.SITE_TEXT.id = {
   noMinimum: 'Tanpa minimum',
   noFlorists: 'Tidak ada florist yang cocok.',
 
-  newsTitle: 'Pengumuman',
+  newsTitle: 'Kabar',
   noNews: 'Belum ada pengumuman.',
 
   compEnds: 'Kompetisi Guild berakhir {day} {time} UTC',
@@ -78,7 +78,7 @@ window.SITE_TEXT.id = {
   inHourOne: '1 jam lagi',
   inHour: 'kurang dari 1 jam lagi',
   goalComp: '**{points} poin** · semua **{quests} quest** 💎',
-  goalReroll: 'Reroll **di bawah {n} poin** + **daftar Reroll**',
+  goalReroll: 'Reroll **di bawah {n} poin** + [[daftar Reroll]]',
   allRequirements: 'Semua aturan →',
   toolsLabel: 'Alat guild',
   reqTitle: 'Aturan Guild',

@@ -76,8 +76,10 @@
       .replace(/'/g, '&#39;');
   }
 
-  function rich(text) {
-    return esc(text).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  function rich(text, href) {
+    return esc(text)
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\[\[(.+?)\]\]/g, (match, label) => href ? `<a href="${esc(href)}"><strong>${label}</strong></a>` : `<strong>${label}</strong>`);
   }
 
   function keep(name) {
@@ -275,14 +277,14 @@
           <p class="muted small">${esc(formatDate(pinned.date))}${autoNote(pinned)} · <a href="news.html">${esc(t('newsTitle'))} →</a></p>
         </details>` : '';
     const goals = [
-      t('goalComp', { points: number(CONFIG.competitionPoints), quests: CONFIG.competitionQuests }),
-      t('goalReroll', { n: CONFIG.rerollBelow }),
-      t('goalAfter')
+      [t('goalComp', { points: number(CONFIG.competitionPoints), quests: CONFIG.competitionQuests })],
+      [t('goalReroll', { n: CONFIG.rerollBelow }), 'board.html#reroll'],
+      [t('goalAfter')]
     ];
     return `
       <section class="card comp-card" aria-label="${esc(t('boardTitle'))}">
         <p class="comp-when"><strong>${esc(info.when)}</strong> <span class="pill">${esc(info.left)}</span></p>
-        <ul class="goals">${goals.map(goal => `<li><span aria-hidden="true">✿</span><span>${rich(goal)}</span></li>`).join('')}</ul>
+        <ul class="goals">${goals.map(([goal, href]) => `<li><span aria-hidden="true">✿</span><span>${rich(goal, href)}</span></li>`).join('')}</ul>
         <a href="requirements.html">${esc(t('allRequirements'))}</a>${note}
       </section>`;
   }

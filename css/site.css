@@ -337,7 +337,9 @@ summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
   .site-nav a { min-height: 2.75rem; font-size: 0.9375rem; }
 }
 
-#florist-groups { margin-top: 1rem; }
+#florist-groups,
+#board-groups { margin-top: 1rem; }
+.board-group { margin-bottom: 0.75rem; }
 
 :root {
   --glow-top: rgba(132, 82, 168, 0.45);
@@ -555,7 +557,7 @@ h2 { font-size: 1.4rem; font-weight: 700; line-height: 1.2; }
 
 .board-list.card { padding: 0.125rem 1rem; }
 .board-list li + li { border-top: 1px solid var(--line); }
-.board-link { display: block; padding: 0.625rem 0; color: var(--text); text-decoration: none; }
+.board-link { display: block; padding: 0.4rem 0; color: var(--text); text-decoration: none; }
 .row-main { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; }
 .board-link .flower-name { color: var(--link); text-decoration: underline; text-underline-offset: 0.15em; }
 .row-sub { display: block; color: var(--muted); margin-top: 0.125rem; }

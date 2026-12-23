@@ -49,6 +49,9 @@ window.SITE_TEXT.tr = {
   repeatLine: 'Aynı görev panoda {n} defadan fazla varsa, fazlalarını genellikle yenileyebilirsiniz.',
   keepIntro: 'Bunları panoda bırakın. Bunlar için uygun çiçekçiler var.',
   emptyList: 'Şu anda burada bir şey yok.',
+  boardFilter: 'Bu listede ara',
+  boardNoMatch: 'Bu listede yok.',
+  rarityOther: 'Diğer',
   canTakeCount: '{n} çiçekçi',
 
   floristsTitle: 'Çiçekçiler',

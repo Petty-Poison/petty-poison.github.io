@@ -9,7 +9,7 @@
   let dataProblem = '';
   const LANGS = CONFIG.languages.map(item => item[0]);
   const PAGE = document.body.dataset.page;
-  const state = { lang: 'en', query: '', floristQuery: '', tab: 'keep', openGroups: { available: true } };
+  const state = { lang: 'en', query: '', floristQuery: '', boardQuery: '', tab: 'keep', openGroups: { available: true }, closedRarity: {} };
 
   const NAV = [
     ['index.html', 'home', 'navHome', '⌂'],
@@ -414,6 +414,22 @@
       </li>`;
   }
 
+  function boardGroups(list) {
+    const q = fold(state.boardQuery.trim());
+    const shown = q ? list.filter(flower => fold(flower.name).includes(q) || fold(localName(flower)).includes(q)) : list;
+    if (!shown.length) return `<p class="muted">${esc(t('boardNoMatch'))}</p>`;
+    return CONFIG.rarityOrder.map(rarity => {
+      const group = shown.filter(flower => (flower.rarity || '') === rarity);
+      if (!group.length) return '';
+      const open = q || !state.closedRarity[rarity];
+      return `
+        <details class="card florist-group board-group result-${state.tab}" data-rarity="${esc(rarity)}"${open ? ' open' : ''}>
+          <summary><h2>${esc(rarity || t('rarityOther'))} <span class="muted small">(${group.length})</span></h2></summary>
+          <ul class="board-list">${group.map(boardRow).join('')}</ul>
+        </details>`;
+    }).join('');
+  }
+
   function renderBoardPanel() {
     const panel = document.getElementById('board-panel');
     const flowers = DATA.flowers.filter(flower => flower.points >= CONFIG.rerollBelow);
@@ -432,9 +448,26 @@
         </div>`;
     }
     list.sort(byBoardOrder);
-    panel.innerHTML = `
+    panel.innerHTML = list.length ? `
       ${intro}
-      ${list.length ? `<ul class="card board-list result-${state.tab}">${list.map(boardRow).join('')}</ul>` : `<p class="muted">${esc(t('emptyList'))}</p>`}`;
+      <label class="field-label" for="board-filter">${esc(t('boardFilter'))}</label>
+      <input type="search" id="board-filter" autocomplete="off" spellcheck="false" value="${esc(state.boardQuery)}">
+      <div id="board-groups" aria-live="polite">${boardGroups(list)}</div>` : `${intro}<p class="muted">${esc(t('emptyList'))}</p>`;
+    const filter = document.getElementById('board-filter');
+    if (filter) {
+      const groups = document.getElementById('board-groups');
+      const bindGroups = () => groups.querySelectorAll('.board-group').forEach(group => {
+        group.addEventListener('toggle', () => {
+          if (!state.boardQuery.trim()) state.closedRarity[group.dataset.rarity] = !group.open;
+        });
+      });
+      filter.addEventListener('input', () => {
+        state.boardQuery = filter.value;
+        groups.innerHTML = boardGroups(list);
+        bindGroups();
+      });
+      bindGroups();
+    }
     document.querySelectorAll('[role="tab"]').forEach(tab => {
       const selected = tab.dataset.tab === state.tab;
       tab.setAttribute('aria-selected', String(selected));

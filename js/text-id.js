@@ -49,6 +49,9 @@ window.SITE_TEXT.id = {
   repeatLine: 'Jika quest yang sama ada di papan lebih dari {n} kali, biasanya kelebihannya boleh di-reroll.',
   keepIntro: 'Biarkan ini di papan. Ada florist yang tersedia.',
   emptyList: 'Belum ada apa-apa di sini.',
+  boardFilter: 'Cari di daftar ini',
+  boardNoMatch: 'Tidak ada di daftar ini.',
+  rarityOther: 'Lainnya',
   canTakeCount: '{n} florist',
 
   floristsTitle: 'Florist',

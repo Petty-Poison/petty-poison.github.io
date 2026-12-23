@@ -49,6 +49,9 @@ window.SITE_TEXT.en = {
   repeatLine: 'If the same quest is on the board more than {n} times, you can usually reroll the extras.',
   keepIntro: 'Leave these on the board. Florists are available for them.',
   emptyList: 'Nothing here right now.',
+  boardFilter: 'Find in this list',
+  boardNoMatch: 'Not on this list.',
+  rarityOther: 'Other',
   canTakeCount: '{n} florists',
 
   floristsTitle: 'Florists',

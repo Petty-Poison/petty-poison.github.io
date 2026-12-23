@@ -1,0 +1,556 @@
+(function () {
+  const CONFIG = window.SITE_CONFIG;
+  const TEXT = window.ADMIN_TEXT;
+  const KEY_STORE = 'adminKey';
+  const TAB_STORE = 'adminTab';
+  const REQUEST_TIMEOUT = 90000;
+  const TABS = [
+    ['inbox', 'tabInbox'],
+    ['paste', 'tabPaste'],
+    ['import', 'tabImport'],
+    ['news', 'tabNews'],
+    ['members', 'tabMembers']
+  ];
+
+  const state = {
+    key: '',
+    data: null,
+    tab: readStore(TAB_STORE) || 'inbox',
+    busy: false,
+    loadFailed: false,
+    notice: '',
+    importText: '',
+    importResult: '',
+    draft: emptyDraft(),
+    memberQuery: '',
+    newMember: ''
+  };
+
+  const main = document.getElementById('main');
+
+  function t(key, vars) {
+    let text = TEXT[key] || key;
+    Object.keys(vars || {}).forEach(name => {
+      text = text.split('{' + name + '}').join(vars[name]);
+    });
+    return text;
+  }
+
+  function esc(value) {
+    return String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+  }
+
+  function readStore(key) {
+    try {
+      return localStorage.getItem(key) || '';
+    } catch (error) {
+      return '';
+    }
+  }
+
+  function writeStore(key, value) {
+    try {
+      if (value) localStorage.setItem(key, value);
+      else localStorage.removeItem(key);
+    } catch (error) {
+      return;
+    }
+  }
+
+  function emptyDraft() {
+    return { ref: '', en: '', tr: '', id: '', pinned: false, until: '' };
+  }
+
+  function takeKey() {
+    const match = location.hash.match(/(?:^#|&)k=([^&]+)/);
+    let key = '';
+    if (match) {
+      try {
+        key = decodeURIComponent(match[1]);
+      } catch (error) {
+        key = '';
+      }
+      history.replaceState(null, '', location.pathname + location.search);
+      if (key) writeStore(KEY_STORE, key);
+    }
+    return key || readStore(KEY_STORE);
+  }
+
+  function formatDate(iso) {
+    if (!iso) return '';
+    const date = new Date(iso.length === 10 ? iso + 'T12:00:00Z' : iso);
+    if (isNaN(date)) return '';
+    return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  }
+
+  function errorText(error) {
+    return {
+      busy: t('busy'),
+      gone: t('gone'),
+      empty: t('importEmpty'),
+      tooLong: t('importTooLong'),
+      name: t('nameInvalid'),
+      exists: t('nameExists')
+    }[error] || t('failed');
+  }
+
+  function request(op, extra) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
+    return fetch(CONFIG.dataUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(Object.assign({ action: 'admin', key: state.key, op }, extra || {})),
+      signal: controller.signal,
+      cache: 'no-store'
+    })
+      .then(response => {
+        if (!response.ok) throw new Error('status');
+        return response.text();
+      })
+      .then(text => {
+        const value = JSON.parse(text);
+        if (!value || value.service !== 'petty-poison' || typeof value.ok !== 'boolean') throw new Error('shape');
+        return value;
+      })
+      .finally(() => clearTimeout(timer));
+  }
+
+  function run(op, extra, after) {
+    if (state.busy) return Promise.resolve();
+    state.busy = true;
+    state.notice = t('working');
+    render();
+    return request(op, extra)
+      .then(result => {
+        state.busy = false;
+        if (!result.ok && result.error === 'key') {
+          writeStore(KEY_STORE, '');
+          state.key = '';
+          state.data = null;
+          renderLocked(t('badLink'));
+          return;
+        }
+        if (!result.ok && result.error === 'gone') {
+          state.notice = t('gone');
+          return run('state');
+        }
+        if (!result.ok) {
+          state.notice = errorText(result.error);
+          render();
+          return;
+        }
+        state.data = result.state;
+        state.loadFailed = false;
+        state.notice = result.message || '';
+        if (after) after(result);
+        render();
+      })
+      .catch(() => {
+        state.busy = false;
+        if (!state.data) state.loadFailed = true;
+        state.notice = state.data ? t('failed') : '';
+        render();
+      });
+  }
+
+  function renderLocked(message) {
+    main.innerHTML = `
+      <section class="card">
+        <h1>${esc(t('title'))}</h1>
+        <p>${esc(message)}</p>
+      </section>`;
+  }
+
+  function counts() {
+    const data = state.data;
+    return {
+      inbox: data.inbox.length,
+      paste: data.toPaste.filter(item => !item.sent).length
+    };
+  }
+
+  function tabBar() {
+    const count = counts();
+    return `
+      <div class="tabs admin-tabs" role="tablist" aria-label="${esc(t('tabsLabel'))}">
+        ${TABS.map(([id, key]) => {
+          const n = count[id] ? ` <span class="tab-count">${count[id]}</span>` : '';
+          const selected = state.tab === id;
+          return `<button type="button" role="tab" id="tab-${id}" aria-controls="panel" aria-selected="${selected}" tabindex="${selected ? 0 : -1}" data-tab="${id}">${esc(t(key))}${n}</button>`;
+        }).join('')}
+      </div>`;
+  }
+
+  function inboxPanel() {
+    const items = state.data.inbox;
+    if (!items.length) return `<p class="muted">${esc(t('inboxEmpty'))}</p>`;
+    return `
+      <p class="muted small">${esc(t('inboxIntro'))}</p>
+      ${items.map(item => `
+        <article class="card admin-item">
+          <div class="admin-item-head">
+            <h2 translate="no">${esc(item.florist)}</h2>
+            <span class="muted small">${esc(formatDate(item.date))}</span>
+          </div>
+          ${item.flowers.length ? `<ul class="admin-list">${item.flowers.map(flower => `
+            <li><span translate="no">${esc(flower.name)}</span> <span class="muted">${flower.bonus ? `🎀+${esc(flower.bonus)}` : esc(t('noBonus'))}</span></li>`).join('')}
+          </ul>` : ''}
+          ${item.minimum !== '' ? `<p>${esc(t('minimumLine', { n: item.minimum }))}</p>` : ''}
+          ${item.favorites.length ? `<p>${esc(t('favoritesLine', { list: item.favorites.join(', ') }))}</p>` : ''}
+          ${item.approved ? `<p class="muted small">${esc(t('approvedNote'))}</p>` : ''}
+          <div class="admin-actions">
+            <button type="button" class="button-primary" data-approve="${esc(item.id)}">${esc(t('approve'))}</button>
+            <button type="button" class="button-secondary" data-reject="${esc(item.id)}" data-name="${esc(item.florist)}">${esc(t('reject'))}</button>
+          </div>
+        </article>`).join('')}`;
+  }
+
+  function pastePanel() {
+    const items = state.data.toPaste;
+    if (!items.length) return `<p class="muted">${esc(t('pasteEmpty'))}</p>`;
+    const anySent = items.some(item => item.sent);
+    return `
+      <p class="muted small">${esc(t('pasteIntro'))}</p>
+      ${items.map((item, i) => `
+        <article class="card admin-item${item.sent ? ' is-sent' : ''}">
+          <code class="command" id="command-${i}" translate="no">${esc(item.command)}</code>
+          <div class="admin-actions">
+            <button type="button" class="button-secondary" data-copy="${i}">${esc(t('copy'))}</button>
+            <label class="check-row"><input type="checkbox" data-sent="${i}"${item.sent ? ' checked' : ''}> ${esc(t('sentLabel'))}</label>
+          </div>
+        </article>`).join('')}
+      ${anySent ? `
+        <button type="button" class="button-primary" id="clear-sent">${esc(t('clearSent'))}</button>
+        <p class="muted small">${esc(t('clearSentHelp'))}</p>` : ''}`;
+  }
+
+  function importPanel() {
+    return `
+      <form class="site-form" id="import-form" novalidate>
+        <label class="field-label" for="import-text">${esc(t('importLabel'))}</label>
+        <textarea id="import-text" rows="10" spellcheck="false" autocomplete="off">${esc(state.importText)}</textarea>
+        <p class="muted small">${esc(t('importHelp'))}</p>
+        <button type="submit" class="button-primary">${esc(t('importButton'))}</button>
+      </form>
+      ${state.importResult ? `
+        <section class="card admin-result" aria-labelledby="import-result-title">
+          <h2 id="import-result-title">${esc(t('importResult'))}</h2>
+          <p class="pre">${esc(state.importResult)}</p>
+        </section>` : ''}`;
+  }
+
+  function newsPanel() {
+    const draft = state.draft;
+    const list = state.data.announcements;
+    return `
+      <form class="site-form card" id="news-form" novalidate>
+        <h2>${esc(t(draft.ref ? 'newsEdit' : 'newsNew'))}</h2>
+        <label class="field-label" for="news-en">${esc(t('newsEnglish'))}</label>
+        <textarea id="news-en" rows="3" data-draft="en">${esc(draft.en)}</textarea>
+        <label class="field-label" for="news-tr">${esc(t('newsTurkish'))}</label>
+        <textarea id="news-tr" rows="3" data-draft="tr" lang="tr">${esc(draft.tr)}</textarea>
+        <label class="field-label" for="news-id">${esc(t('newsIndonesian'))}</label>
+        <textarea id="news-id" rows="3" data-draft="id" lang="id">${esc(draft.id)}</textarea>
+        <p class="muted small">${esc(t('newsAutoHelp'))}</p>
+        <label class="check-row field-label"><input type="checkbox" id="news-pinned"${draft.pinned ? ' checked' : ''}> ${esc(t('newsPinned'))}</label>
+        <label class="field-label" for="news-until">${esc(t('newsUntil'))}</label>
+        <input type="date" id="news-until" value="${esc(draft.until)}" aria-describedby="news-until-help">
+        <p class="muted small" id="news-until-help">${esc(t('newsUntilHelp'))}</p>
+        <button type="submit" class="button-primary">${esc(t(draft.ref ? 'newsSave' : 'newsPost'))}</button>
+        ${draft.ref ? `<button type="button" class="button-secondary wide" id="news-cancel">${esc(t('newsCancel'))}</button>` : ''}
+      </form>
+      <h2>${esc(t('newsList'))}</h2>
+      ${list.length ? list.map(item => `
+        <article class="card admin-item">
+          <div class="admin-item-head">
+            <span class="muted small">${esc(formatDate(item.date))}</span>
+            <span class="admin-tags">
+              ${item.pinned ? `<span class="chip chip-neutral">📌 ${esc(t('pinnedTag'))}</span>` : ''}
+              ${item.until ? `<span class="muted small">${esc(t('untilTag', { date: formatDate(item.until) }))}</span>` : ''}
+            </span>
+          </div>
+          <p class="pre">${esc(item.en)}</p>
+          <div class="admin-actions">
+            <button type="button" class="button-secondary" data-edit="${esc(item.ref)}">${esc(t('edit'))}</button>
+            <button type="button" class="button-secondary" data-delete="${esc(item.ref)}">${esc(t('delete'))}</button>
+          </div>
+        </article>`).join('') : `<p class="muted">${esc(t('newsNone'))}</p>`}`;
+  }
+
+  function memberRows() {
+    const fold = value => String(value).toLocaleLowerCase('en').normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
+    const q = fold(state.memberQuery.trim());
+    const members = state.data.members
+      .filter(member => !q || fold(member.name).includes(q))
+      .sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
+    if (!members.length) return `<p class="muted">${esc(t('membersNoMatch'))}</p>`;
+    return `<ul class="member-list">${members.map(member => {
+      const details = [
+        member.minimum !== '' ? t('minimumShort', { n: member.minimum }) : t('noMinimum'),
+        member.lastSynced ? t('synced', { date: formatDate(member.lastSynced) }) : t('neverSynced')
+      ];
+      if (member.active && member.status && TEXT['status_' + member.status]) details.unshift(t('status_' + member.status));
+      const id = 'member-' + encodeURIComponent(member.name).replace(/[^a-zA-Z0-9]/g, '_');
+      return `
+        <li class="member-row${member.active ? '' : ' is-inactive'}">
+          <div>
+            <strong translate="no">${esc(member.name)}</strong>${member.active ? '' : ` <span class="chip chip-neutral">${esc(t('inactiveTag'))}</span>`}
+            <p class="muted small">${esc(details.join(' · '))}</p>
+          </div>
+          <label class="check-row" for="${id}"><input type="checkbox" id="${id}" data-active="${esc(member.name)}"${member.active ? ' checked' : ''}> ${esc(t('activeLabel'))}</label>
+        </li>`;
+    }).join('')}</ul>`;
+  }
+
+  function membersPanel() {
+    return `
+      <form class="site-form card" id="member-form" novalidate>
+        <h2>${esc(t('membersAdd'))}</h2>
+        <label class="field-label" for="member-name">${esc(t('membersName'))}</label>
+        <input type="text" id="member-name" maxlength="40" autocomplete="off" spellcheck="false" value="${esc(state.newMember)}">
+        <button type="submit" class="button-primary">${esc(t('membersAddButton'))}</button>
+      </form>
+      <label class="field-label" for="member-search">${esc(t('membersSearch'))}</label>
+      <input type="search" id="member-search" autocomplete="off" spellcheck="false" value="${esc(state.memberQuery)}">
+      <p class="muted small">${esc(t('membersCount', { n: state.data.members.length }))}</p>
+      <div id="member-rows">${memberRows()}</div>`;
+  }
+
+  function panel() {
+    return {
+      inbox: inboxPanel,
+      paste: pastePanel,
+      import: importPanel,
+      news: newsPanel,
+      members: membersPanel
+    }[state.tab]();
+  }
+
+  function render() {
+    if (!state.key) {
+      renderLocked(t('needLink'));
+      return;
+    }
+    if (!state.data) {
+      main.innerHTML = state.loadFailed
+        ? `<section class="card"><p>${esc(t('loadFailed'))}</p><button type="button" class="button-primary" id="retry">${esc(t('tryAgain'))}</button></section>`
+        : `<p class="muted" role="status">${esc(t('loading'))}</p>`;
+      const retry = document.getElementById('retry');
+      if (retry) retry.addEventListener('click', () => run('state'));
+      return;
+    }
+    const focused = document.activeElement && document.activeElement.id;
+    main.innerHTML = `
+      <div class="admin-top">
+        <h1>${esc(t('title'))}</h1>
+        <button type="button" class="button-secondary" id="refresh"${state.busy ? ' disabled' : ''}>${esc(t('refresh'))}</button>
+      </div>
+      ${tabBar()}
+      <p class="notice admin-notice" role="status" aria-live="polite">${esc(state.notice)}</p>
+      <div id="panel" role="tabpanel" aria-labelledby="tab-${state.tab}" class="${state.busy ? 'is-busy' : ''}">${panel()}</div>
+      <p class="admin-footer"><button type="button" class="link-button" id="forget">${esc(t('forget'))}</button></p>`;
+    main.querySelectorAll('#panel button').forEach(button => {
+      if (state.busy && !button.dataset.copy) button.disabled = true;
+    });
+    bind();
+    if (focused) {
+      const again = document.getElementById(focused);
+      if (again) again.focus();
+    }
+  }
+
+  function selectTab(id) {
+    state.tab = id;
+    state.notice = '';
+    writeStore(TAB_STORE, id);
+    render();
+    const tab = document.getElementById('tab-' + id);
+    if (tab) tab.focus();
+  }
+
+  function copyCommand(button) {
+    const text = state.data.toPaste[Number(button.dataset.copy)].command;
+    const done = () => {
+      button.textContent = t('copied');
+      setTimeout(() => { button.textContent = t('copy'); }, 1500);
+    };
+    const fallback = () => {
+      const area = document.createElement('textarea');
+      area.value = text;
+      area.setAttribute('readonly', '');
+      area.className = 'hp';
+      document.body.appendChild(area);
+      area.select();
+      let copied = false;
+      try {
+        copied = document.execCommand('copy');
+      } catch (error) {
+        copied = false;
+      }
+      area.remove();
+      if (copied) done();
+      else {
+        state.notice = t('copyFailed');
+        render();
+      }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
+    else fallback();
+  }
+
+  function bind() {
+    const tabs = Array.from(main.querySelectorAll('[data-tab]'));
+    tabs.forEach((tab, i) => {
+      tab.addEventListener('click', () => selectTab(tab.dataset.tab));
+      tab.addEventListener('keydown', event => {
+        const move = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+        if (!move) return;
+        event.preventDefault();
+        selectTab(tabs[(i + move + tabs.length) % tabs.length].dataset.tab);
+      });
+    });
+    document.getElementById('refresh').addEventListener('click', () => run('state'));
+    document.getElementById('forget').addEventListener('click', () => {
+      if (!window.confirm(t('forgetConfirm'))) return;
+      writeStore(KEY_STORE, '');
+      writeStore(TAB_STORE, '');
+      state.key = '';
+      state.data = null;
+      renderLocked(t('forgotten'));
+    });
+
+    main.querySelectorAll('[data-approve]').forEach(button => {
+      button.addEventListener('click', () => run('approve', { id: button.dataset.approve }));
+    });
+    main.querySelectorAll('[data-reject]').forEach(button => {
+      button.addEventListener('click', () => {
+        if (window.confirm(t('rejectConfirm', { name: button.dataset.name }))) run('reject', { id: button.dataset.reject });
+      });
+    });
+
+    main.querySelectorAll('[data-copy]').forEach(button => {
+      button.addEventListener('click', () => copyCommand(button));
+    });
+    main.querySelectorAll('[data-sent]').forEach(box => {
+      box.addEventListener('change', () => {
+        run('sent', { command: state.data.toPaste[Number(box.dataset.sent)].command, sent: box.checked });
+      });
+    });
+    const clearSent = document.getElementById('clear-sent');
+    if (clearSent) clearSent.addEventListener('click', () => run('clearSent'));
+
+    const importForm = document.getElementById('import-form');
+    if (importForm) {
+      const area = document.getElementById('import-text');
+      area.addEventListener('input', () => { state.importText = area.value; });
+      importForm.addEventListener('submit', event => {
+        event.preventDefault();
+        if (!state.importText.trim()) {
+          state.notice = t('importEmpty');
+          render();
+          return;
+        }
+        state.importResult = '';
+        run('import', { text: state.importText }, result => {
+          state.importResult = result.message;
+          state.notice = '';
+          if (result.clear) state.importText = '';
+        });
+      });
+    }
+
+    const newsForm = document.getElementById('news-form');
+    if (newsForm) {
+      newsForm.querySelectorAll('[data-draft]').forEach(field => {
+        field.addEventListener('input', () => { state.draft[field.dataset.draft] = field.value; });
+      });
+      document.getElementById('news-pinned').addEventListener('change', event => { state.draft.pinned = event.target.checked; });
+      document.getElementById('news-until').addEventListener('change', event => { state.draft.until = event.target.value; });
+      newsForm.addEventListener('submit', event => {
+        event.preventDefault();
+        const draft = state.draft;
+        if (!draft.en.trim()) {
+          state.notice = t('newsEmptyEnglish');
+          render();
+          document.getElementById('news-en').focus();
+          return;
+        }
+        run('saveAnnouncement', { ref: draft.ref, item: { en: draft.en, tr: draft.tr, id: draft.id, pinned: draft.pinned, until: draft.until } }, () => {
+          state.draft = emptyDraft();
+        });
+      });
+      const cancel = document.getElementById('news-cancel');
+      if (cancel) cancel.addEventListener('click', () => {
+        state.draft = emptyDraft();
+        state.notice = '';
+        render();
+      });
+    }
+    main.querySelectorAll('[data-edit]').forEach(button => {
+      button.addEventListener('click', () => {
+        const item = state.data.announcements.find(entry => entry.ref === button.dataset.edit);
+        if (!item) return;
+        state.draft = { ref: item.ref, en: item.en, tr: item.tr, id: item.id, pinned: item.pinned, until: item.until };
+        state.notice = '';
+        render();
+        document.getElementById('news-en').focus();
+      });
+    });
+    main.querySelectorAll('[data-delete]').forEach(button => {
+      button.addEventListener('click', () => {
+        if (!window.confirm(t('deleteConfirm'))) return;
+        const ref = button.dataset.delete;
+        run('deleteAnnouncement', { ref }, () => {
+          if (state.draft.ref === ref) state.draft = emptyDraft();
+        });
+      });
+    });
+
+    const memberForm = document.getElementById('member-form');
+    if (memberForm) {
+      const name = document.getElementById('member-name');
+      name.addEventListener('input', () => { state.newMember = name.value; });
+      memberForm.addEventListener('submit', event => {
+        event.preventDefault();
+        const value = state.newMember.trim();
+        if (!value || value.length > 40) {
+          state.notice = t('nameInvalid');
+          render();
+          return;
+        }
+        run('addMember', { name: value }, () => { state.newMember = ''; });
+      });
+      const search = document.getElementById('member-search');
+      search.addEventListener('input', () => {
+        state.memberQuery = search.value;
+        document.getElementById('member-rows').innerHTML = memberRows();
+        bindMemberToggles();
+      });
+      bindMemberToggles();
+    }
+  }
+
+  function bindMemberToggles() {
+    main.querySelectorAll('[data-active]').forEach(box => {
+      if (state.busy) box.disabled = true;
+      box.addEventListener('change', () => run('setActive', { name: box.dataset.active, active: box.checked }));
+    });
+  }
+
+  document.title = `${t('title')} · Petty Poison`;
+  document.getElementById('view-site').textContent = t('viewSite');
+  state.key = takeKey();
+  if (!TABS.some(([id]) => id === state.tab)) state.tab = 'inbox';
+  render();
+  if (state.key) run('state');
+
+  window.addEventListener('hashchange', () => {
+    if (!/(?:^#|&)k=/.test(location.hash)) return;
+    state.key = takeKey();
+    state.data = null;
+    state.notice = '';
+    render();
+    if (state.key) run('state');
+  });
+})();

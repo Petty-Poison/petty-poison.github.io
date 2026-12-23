@@ -12,7 +12,7 @@ window.SITE_CONFIG = {
   contactName: 'PistilWhip',
   leadership: [
     { role: 'leader', names: ['Zee'] },
-    { role: 'coLeader', names: ['LadyDyan', { name: 'Kanyounot', also: ['Kanyounotbe', 'Kanyoutho'] }, 'CharleyBread'] },
+    { role: 'coLeader', names: ['LadyDyan', { name: 'Kan', also: ['Kanyounotbe', 'Kanyoutho'] }, 'CharleyBread'] },
     { role: 'elder', names: ['Steph', 'Bearie', 'Charleyx39', 'Scarlett Ohara'] },
     { role: 'elite', names: ['PistilWhip', 'Sheila', 'Lady Lin'] }
   ],

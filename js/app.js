@@ -16,7 +16,7 @@
     ['board.html', 'board', 'navBoard', '♛'],
     ['florists.html', 'florists', 'navFlorists', '✿'],
     ['news.html', 'news', 'navNews', '✦'],
-    ['more.html', 'more', 'navMore', '☰']
+    ['update.html', 'update', 'navUpdate', '✎']
   ];
   const FLASK = `<svg class="crest" viewBox="0 0 120 130" aria-hidden="true" focusable="false">
     <circle cx="44" cy="12" r="5" fill="#C99BE6"/>
@@ -31,7 +31,7 @@
     <path d="M60 104l3 5h-6z" fill="#9DB3C6"/>
     <rect x="54" y="113" width="4" height="7" rx="1" fill="#9DB3C6"/><rect x="62" y="113" width="4" height="7" rx="1" fill="#9DB3C6"/>
   </svg>`;
-  const NAV_GROUP = { flower: 'home', requirements: 'more', update: 'more' };
+  const NAV_GROUP = { flower: 'home', requirements: 'home' };
   const RESULTS = {
     keep: ['chip-keep', 'resKeep'],
     reroll: ['chip-reroll', 'resReroll'],
@@ -145,20 +145,9 @@
     return names.slice().sort(byName).map(keep).join(', ');
   }
 
-  function reasonHtml(flower) {
-    const owners = flower.canTake || [];
-    switch (flower.reason) {
-      case 'under': return esc(t('reasonUnder', { n: CONFIG.rerollBelow }));
-      case 'nobody': return esc(t('reasonNobody', { date: formatDate(DATA.updated) }));
-      case 'inactiveOnly': return esc(t('reasonInactiveOnly'));
-      case 'allDone': return esc(t('reasonAllDone'));
-      case 'minHigher': return esc(t('reasonMinHigher'));
-      case 'doneOrMin': return esc(t('reasonDoneOrMin'));
-      case 'unsynced': return esc(t('reasonUnsynced'));
-      case 'manual': return esc(t('reasonManual'));
-      case 'keep': return `${esc(t('reasonKeep'))} ${nameList(owners.map(owner => owner.name))}`;
-      default: return '';
-    }
+  function ownersHtml(flower) {
+    if (flower.result !== 'keep') return '';
+    return `${esc(t('reasonKeep'))} ${nameList((flower.canTake || []).map(owner => owner.name))}`;
   }
 
   function rarityRank(rarity) {
@@ -223,7 +212,7 @@
           ${chip(flower.result)}
         </div>
         <p class="muted small">${meta}</p>
-        <p>${reasonHtml(flower)}</p>
+        ${flower.result === 'keep' ? `<p>${ownersHtml(flower)}</p>` : ''}
         ${link}
       </article>`;
   }
@@ -300,13 +289,13 @@
 
   function toolGrid() {
     const tools = [
-      ['board.html#keep', '♛', 'navBoard'],
-      ['board.html#reroll', '↻', 'toolReroll'],
-      ['florists.html', '✿', 'navFlorists'],
-      ['update.html', '✎', 'updateFlowers']
+      ['board.html', '♛', 'navBoard', 'guideQuests'],
+      ['florists.html', '✿', 'navFlorists', 'guideFlorists'],
+      ['update.html', '✎', 'updateFlowers', 'guideUpdate'],
+      ['news.html', '✦', 'navNews', 'guideNews']
     ];
-    return `<nav class="tool-grid" aria-label="${esc(t('toolsLabel'))}">${tools.map(([href, icon, key]) => `
-      <a class="card tool" href="${href}"><span class="tool-icon" aria-hidden="true">${icon}</span><span>${esc(t(key))}</span></a>`).join('')}
+    return `<nav class="tool-grid" aria-label="${esc(t('toolsLabel'))}">${tools.map(([href, icon, key, about]) => `
+      <a class="card tool" href="${href}"><span class="tool-icon" aria-hidden="true">${icon}</span><span class="tool-text"><span>${esc(t(key))}</span><span class="tool-about">${esc(t(about))}</span></span></a>`).join('')}
     </nav>`;
   }
 
@@ -400,7 +389,6 @@
       </div>
       ${secondary}
       <p class="muted">${meta}</p>
-      ${flower.result === 'keep' ? '' : `<p>${reasonHtml(flower)}</p>`}
       ${sections}
       ${updatedLine()}
       </div>`;
@@ -410,7 +398,7 @@
 
   function boardRow(flower) {
     const count = flower.canTake ? flower.canTake.length : 0;
-    let sub = reasonHtml(flower);
+    let sub = '';
     if (flower.result === 'keep') sub = count <= 3 ? nameList(flower.canTake.map(owner => owner.name)) : esc(t('canTakeCount', { n: count }));
     return `
       <li>
@@ -419,7 +407,7 @@
             <span class="flower-name" translate="no">${esc(localName(flower))}</span>
             <span class="muted small">${esc(t('pts', { n: flower.points }))}</span>
           </span>
-          <span class="row-sub small">${sub}</span>
+          ${sub ? `<span class="row-sub small">${sub}</span>` : ''}
         </a>
       </li>`;
   }
@@ -457,8 +445,8 @@
     if (['keep', 'reroll'].includes(fromHash)) state.tab = fromHash;
     const tabs = [['keep', 'tabKeep'], ['reroll', 'tabReroll']];
     main.innerHTML = `
-      <h1>${esc(t('boardTitle'))}</h1>
-      <div class="tabs" role="tablist" aria-label="${esc(t('boardTitle'))}">
+      <h1>${esc(t('navBoard'))}</h1>
+      <div class="tabs" role="tablist" aria-label="${esc(t('navBoard'))}">
         ${tabs.map(([id, key]) => `<button type="button" role="tab" id="tab-${id}" data-tab="${id}" aria-controls="board-panel">${esc(t(key))}</button>`).join('')}
       </div>
       <div id="board-panel" role="tabpanel" tabindex="0"></div>
@@ -564,24 +552,6 @@
           <p class="muted small">${esc(formatDate(item.date))}${isPinnedNow(item) ? ` · ${esc(t('pinned'))}` : ''}${autoNote(item)}</p>
           <p>${esc(announcementText(item))}</p>
         </article>`).join('') : `<p class="muted">${esc(t('noNews'))}</p>`}`;
-  }
-
-  function renderMore(main) {
-    const links = [['requirements.html', 'reqTitle'], ['update.html', 'updateFlowers']];
-    main.innerHTML = `
-      <h1>${esc(t('moreTitle'))}</h1>
-      <ul class="more-links">
-        ${links.map(([href, key]) => `<li><a href="${href}">${esc(t(key))}</a></li>`).join('')}
-      </ul>
-      <section class="card">
-        <h2>${esc(t('langLabel'))}</h2>
-        <div class="lang-switch lang-full" role="group" aria-label="${esc(t('langLabel'))}">
-          ${CONFIG.languages.map(([code, label]) => `<button type="button" data-lang="${code}" lang="${code}">${esc(label)}</button>`).join('')}
-        </div>
-      </section>`;
-    main.querySelectorAll('[data-lang]').forEach(button => {
-      button.addEventListener('click', () => setLang(button.dataset.lang));
-    });
   }
 
   function leadershipList() {
@@ -959,7 +929,8 @@
         <p class="muted small">${esc(t('notListed'))}</p>
         <div id="u-body"></div>
         ${honeypot()}
-      </form>`;
+      </form>
+      <p class="page-foot"><a href="requirements.html">${esc(t('requirementsLink'))}</a></p>`;
     document.getElementById('u-name').addEventListener('change', event => {
       updateForm.sent = false;
       const card = document.getElementById('sent-card');
@@ -973,10 +944,9 @@
   const PAGES = {
     home: [renderHome, 'navHome'],
     flower: [renderFlower, null],
-    board: [renderBoard, 'boardTitle'],
+    board: [renderBoard, 'navBoard'],
     florists: [renderFlorists, 'floristsTitle'],
     news: [renderNews, 'newsTitle'],
-    more: [renderMore, 'moreTitle'],
     requirements: [renderRequirements, 'reqTitle'],
     update: [renderUpdate, 'updateFlowers']
   };

@@ -38,7 +38,7 @@ window.ADMIN_TEXT = {
   clearSent: 'Clear sent commands',
   clearSentHelp: 'Removes ticked commands and marks their changes as done in the Sheet.',
   importLabel: 'Paste Wallflowers text',
-  importHelp: 'Works with /mark-view, /florist-for-gc, /mini-view, /ownedby, /flower-list, single flower cards and flower name tables.',
+  importHelp: 'Works with /mark-view, /florist-for-gc, /mini-view, /ownedby, /flower-list, single flower cards, name change messages and flower name tables.',
   importButton: 'Import',
   importEmpty: 'Paste something first.',
   importTooLong: 'That’s too long to import at once. Split it into two imports.',

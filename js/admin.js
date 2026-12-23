@@ -137,6 +137,7 @@
         }
         if (!result.ok) {
           state.notice = errorText(result.error);
+          if (!state.data) state.loadFailed = true;
           render();
           return;
         }
@@ -334,7 +335,7 @@
     }
     if (!state.data) {
       main.innerHTML = state.loadFailed
-        ? `<section class="card"><p>${esc(t('loadFailed'))}</p><button type="button" class="button-primary" id="retry">${esc(t('tryAgain'))}</button></section>`
+        ? `<section class="card"><p>${esc(state.notice && state.notice !== t('working') ? state.notice : t('loadFailed'))}</p><button type="button" class="button-primary" id="retry">${esc(t('tryAgain'))}</button></section>`
         : `<p class="muted" role="status">${esc(t('loading'))}</p>`;
       const retry = document.getElementById('retry');
       if (retry) retry.addEventListener('click', () => run('state'));
@@ -347,7 +348,7 @@
         <button type="button" class="button-secondary" id="refresh"${state.busy ? ' disabled' : ''}>${esc(t('refresh'))}</button>
       </div>
       ${tabBar()}
-      <p class="notice admin-notice" role="status" aria-live="polite">${esc(state.notice)}</p>
+      <p class="notice admin-notice pre" role="status" aria-live="polite">${esc(state.notice)}</p>
       <div id="panel" role="tabpanel" aria-labelledby="tab-${state.tab}" class="${state.busy ? 'is-busy' : ''}">${panel()}</div>
       <p class="admin-footer"><button type="button" class="link-button" id="forget">${esc(t('forget'))}</button></p>`;
     main.querySelectorAll('#panel button').forEach(button => {

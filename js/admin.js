@@ -23,6 +23,8 @@
     notice: '',
     importText: '',
     importResult: '',
+    importNeed: null,
+    importNames: [],
     draft: emptyDraft(),
     memberQuery: '',
     flowerQuery: '',
@@ -237,11 +239,29 @@
         <p class="muted small">${esc(t('importHelp'))}</p>
         <button type="submit" class="button-primary">${esc(t('importButton'))}</button>
       </form>
+      ${state.importNeed ? namesCard() : ''}
       ${state.importResult ? `
         <section class="card admin-result" aria-labelledby="import-result-title">
           <h2 id="import-result-title">${esc(t('importResult'))}</h2>
           <p class="pre">${esc(state.importResult)}</p>
         </section>` : ''}`;
+  }
+
+  function namesCard() {
+    const members = state.data.members.map(member => member.name).sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }));
+    return `
+      <form class="site-form card admin-result" id="names-form" novalidate aria-labelledby="names-title">
+        <h2 id="names-title">${esc(t('namesTitle'))}</h2>
+        <p class="muted small">${esc(t('namesIntro'))}</p>
+        ${state.importNeed.map((list, i) => `
+          <label class="field-label" for="import-name-${i}">${esc(list.first ? t(list.total === 1 ? 'namesListOne' : 'namesList', { n: list.total, first: list.first }) : t('namesListEmpty', { n: list.total }))}</label>
+          <select id="import-name-${i}" data-import-name="${i}">
+            <option value="">${esc(t('namesChoose'))}</option>
+            ${members.map(name => `<option value="${esc(name)}"${state.importNames[i] === name ? ' selected' : ''}>${esc(name)}</option>`).join('')}
+          </select>`).join('')}
+        <p class="muted small">${esc(t('namesMissing'))}</p>
+        <button type="submit" class="button-primary">${esc(t('namesButton'))}</button>
+      </form>`;
   }
 
   function newsPanel() {
@@ -497,7 +517,15 @@
     const importForm = document.getElementById('import-form');
     if (importForm) {
       const area = document.getElementById('import-text');
-      area.addEventListener('input', () => { state.importText = area.value; });
+      area.addEventListener('input', () => {
+        state.importText = area.value;
+        if (state.importNeed) {
+          state.importNeed = null;
+          state.importNames = [];
+          const card = document.getElementById('names-form');
+          if (card) card.remove();
+        }
+      });
       importForm.addEventListener('submit', event => {
         event.preventDefault();
         if (!state.importText.trim()) {
@@ -506,11 +534,32 @@
           return;
         }
         state.importResult = '';
-        run('import', { text: state.importText }, result => {
-          state.importResult = result.message;
-          state.notice = '';
-          if (result.clear) state.importText = '';
-        });
+        state.importNeed = null;
+        state.importNames = [];
+        run('import', { text: state.importText }, afterImport);
+      });
+    }
+    const namesForm = document.getElementById('names-form');
+    if (namesForm) {
+      namesForm.querySelectorAll('[data-import-name]').forEach(select => {
+        select.addEventListener('change', () => { state.importNames[Number(select.dataset.importName)] = select.value; });
+      });
+      namesForm.addEventListener('submit', event => {
+        event.preventDefault();
+        const names = state.importNeed.map((list, i) => state.importNames[i] || '');
+        const empty = names.findIndex(name => !name);
+        if (empty !== -1) {
+          state.notice = t('namesPick');
+          render();
+          document.getElementById('import-name-' + empty).focus();
+          return;
+        }
+        if (new Set(names).size !== names.length) {
+          state.notice = t('namesTwice');
+          render();
+          return;
+        }
+        run('import', { text: state.importText, names }, afterImport);
       });
     }
 
@@ -593,6 +642,20 @@
       });
       bindMemberToggles();
     }
+  }
+
+  function afterImport(result) {
+    state.notice = '';
+    if (result.needNames && result.needNames.length) {
+      state.importNeed = result.needNames;
+      state.importNames = [];
+      state.importResult = '';
+      return;
+    }
+    state.importNeed = null;
+    state.importNames = [];
+    state.importResult = result.message;
+    if (result.clear) state.importText = '';
   }
 
   function bindOverrides() {

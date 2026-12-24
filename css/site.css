@@ -245,7 +245,6 @@ body.has-nav { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
 
 h2 { font-size: 1.125rem; margin: 0 0 0.5rem; }
 .small { font-size: 0.875rem; }
-.eyebrow { font-size: 0.875rem; font-weight: 700; color: var(--highlight); margin-bottom: 0.25rem; }
 
 .card {
   background: var(--card);
@@ -272,8 +271,6 @@ h2 { font-size: 1.125rem; margin: 0 0 0.5rem; }
 .result-head h1,
 .result-head h2 { margin: 0; }
 .page-head { margin-bottom: 0.5rem; }
-
-.button-link { display: block; text-align: center; text-decoration: none; padding: 0.75rem; margin-bottom: 1rem; }
 
 .owner-list,
 .board-list,
@@ -451,11 +448,9 @@ body {
 .brand::before { content: none; }
 
 h1,
-h2,
-.eyebrow { font-family: var(--heading-font); }
+h2 { font-family: var(--heading-font); }
 h1 { font-size: 2.125rem; font-weight: 700; line-height: 1.1; letter-spacing: 0.01em; }
 h2 { font-size: 1.4rem; font-weight: 700; line-height: 1.2; }
-.eyebrow { font-size: 1.125rem; }
 
 .site-main > h1 {
   position: relative;
@@ -555,7 +550,6 @@ h2 { font-size: 1.4rem; font-weight: 700; line-height: 1.2; }
 
 
 
-.board-list.card { padding: 0.125rem 1rem; }
 .board-list li + li { border-top: 1px solid var(--line); }
 .board-link { display: block; padding: 0.4rem 0; color: var(--text); text-decoration: none; }
 .row-main { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; }
@@ -580,7 +574,6 @@ h2 { font-size: 1.4rem; font-weight: 700; line-height: 1.2; }
   .site-header .theme-toggle { min-width: 2.25rem; }
 }
 .search-results:empty { margin: 0; }
-.board-list.card { margin-bottom: 1rem; }
 .row-main > .muted { flex: none; white-space: nowrap; }
 
 .brand-row > .header-tools:only-child { margin-left: auto; }

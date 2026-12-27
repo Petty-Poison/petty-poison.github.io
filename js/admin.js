@@ -34,7 +34,9 @@
     newMember: '',
     leadOpen: false,
     newLead: { name: '', role: '' },
-    alsoDrafts: {}
+    alsoDrafts: {},
+    gemPicks: new Set(),
+    activePicks: new Map()
   };
 
   const main = document.getElementById('main');
@@ -99,10 +101,9 @@
       busy: t('busy'),
       gone: t('gone'),
       empty: t('importEmpty'),
-      tooLong: t('importTooLong'),
+      tooLong: state.tab === 'members' ? t('failed') : t('importTooLong'),
       name: t('nameInvalid'),
       exists: t('nameExists'),
-      inactive: t('gemInactive'),
       rank: t('resultInvalid'),
       score: t('resultInvalid'),
       date: t('resultInvalid'),
@@ -433,7 +434,12 @@
       .filter(member => !q || fold(member.name).includes(q))
       .sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
     if (!members.length) return `<p class="muted">${esc(t('membersNoMatch'))}</p>`;
-    return `<ul class="member-list">${members.map(member => {
+    const head = `
+      <div class="member-head" aria-hidden="true">
+        <span>${esc(t('colFlorist'))}</span>
+        <span class="member-cols"><span>${esc(t('colGem'))}</span><span>${esc(t('colActive'))}</span></span>
+      </div>`;
+    return `${head}<ul class="member-list">${members.map(member => {
       const details = [
         member.minimum !== '' ? t('minimumShort', { n: member.minimum }) : t('noMinimum'),
         member.lastSynced ? t('synced', { date: formatDate(member.lastSynced) }) : t('neverSynced')
@@ -442,19 +448,91 @@
       if (member.active && member.status && !stale && TEXT['status_' + member.status]) details.unshift(t('status_' + member.status));
       if (member.pendingGem) details.push(t('gemPending'));
       const id = 'member-' + encodeURIComponent(member.name).replace(/[^a-zA-Z0-9]/g, '_');
+      const active = state.activePicks.has(member.name) ? state.activePicks.get(member.name) : member.active;
+      const changed = state.activePicks.has(member.name) || state.gemPicks.has(member.name);
       return `
-        <li class="member-row${member.active ? '' : ' is-inactive'}">
+        <li class="member-row${member.active ? '' : ' is-inactive'}${changed ? ' is-changed' : ''}">
           <div>
             <strong translate="no">${esc(member.name)}</strong>${member.active ? '' : ` <span class="chip chip-neutral">${esc(t('inactiveTag'))}</span>`}
             <p class="muted small">${esc(details.join(' · '))}</p>
           </div>
-          <div class="member-actions">
-            ${member.active && !member.done ? `<button type="button" class="button-secondary gem-button" data-gem="${esc(member.name)}" aria-label="${esc(t('gemLabel', { name: member.name }))}">${esc(t('gemButton'))}</button>` : ''}
-            ${member.pendingGem ? `<button type="button" class="link-button" data-ungem="${esc(member.name)}" aria-label="${esc(t('undoGemLabel', { name: member.name }))}">${esc(t('undoGem'))}</button>` : ''}
-            <label class="check-row" for="${id}"><input type="checkbox" id="${id}" data-active="${esc(member.name)}"${member.active ? ' checked' : ''}> ${esc(t('activeLabel'))}</label>
+          <div class="member-cols">
+            <span class="member-gem">${
+              member.pendingGem ? `<button type="button" class="link-button" data-ungem="${esc(member.name)}" aria-label="${esc(t('undoGemLabel', { name: member.name }))}">${esc(t('undoGem'))}</button>`
+              : member.active && !member.done ? gemButton(member.name)
+              : member.active ? `<span class="muted small">${esc(t('gemDone'))}</span>` : ''
+            }</span>
+            <span class="member-active"><input type="checkbox" id="${id}" data-active="${esc(member.name)}"${active ? ' checked' : ''}><label class="sr-only" for="${id}">${esc(t('activeFor', { name: member.name }))}</label></span>
           </div>
         </li>`;
     }).join('')}</ul>`;
+  }
+
+  function gemButton(name) {
+    const picked = state.gemPicks.has(name);
+    return `<button type="button" class="button-secondary gem-button${picked ? ' is-picked' : ''}" data-gem="${esc(name)}" aria-pressed="${picked}" aria-label="${esc(t('gemLabel', { name }))}">${esc(t(picked ? 'gemPicked' : 'gemButton'))}</button>`;
+  }
+
+  function prunePicks() {
+    if (!state.data) return;
+    const members = new Map(state.data.members.map(member => [member.name, member]));
+    state.gemPicks.forEach(name => {
+      const member = members.get(name);
+      if (!member || !member.active || member.done) state.gemPicks.delete(name);
+    });
+    state.activePicks.forEach((value, name) => {
+      const member = members.get(name);
+      if (!member || member.active === value) state.activePicks.delete(name);
+    });
+  }
+
+  function pickCount() {
+    return state.gemPicks.size + state.activePicks.size;
+  }
+
+  function saveBar() {
+    const count = pickCount();
+    if (!count) return '';
+    const parts = [];
+    if (state.gemPicks.size) parts.push(t('barGem', { n: state.gemPicks.size }));
+    if (state.activePicks.size) parts.push(state.activePicks.size === 1 ? t('barActiveOne') : t('barActive', { n: state.activePicks.size }));
+    return `
+      <div class="save-bar" role="region" aria-label="${esc(t('barLabel'))}">
+        <span class="save-bar-text">${esc(parts.join(' · '))}</span>
+        <button type="button" class="link-button" id="picks-clear">${esc(t('barClear'))}</button>
+        <button type="button" class="button-primary" id="picks-save">${esc(t('barSave'))}</button>
+      </div>`;
+  }
+
+  function refreshBar() {
+    const holder = document.getElementById('save-bar');
+    if (!holder) return;
+    holder.innerHTML = saveBar();
+    bindBar();
+  }
+
+  function bindBar() {
+    const clear = document.getElementById('picks-clear');
+    const save = document.getElementById('picks-save');
+    if (state.busy) {
+      if (clear) clear.disabled = true;
+      if (save) save.disabled = true;
+    }
+    if (clear) clear.addEventListener('click', () => {
+      state.gemPicks.clear();
+      state.activePicks.clear();
+      document.getElementById('member-rows').innerHTML = memberRows();
+      bindMemberToggles();
+      refreshBar();
+    });
+    if (save) save.addEventListener('click', () => {
+      const gem = Array.from(state.gemPicks);
+      const active = Array.from(state.activePicks, ([name, value]) => ({ name, active: value }));
+      run('saveMembers', { gem, active }, () => {
+        state.gemPicks.clear();
+        state.activePicks.clear();
+      });
+    });
   }
 
   function roleOptions(selected, blankKey) {
@@ -523,7 +601,8 @@
       <label class="field-label" for="member-search">${esc(t('membersSearch'))}</label>
       <input type="search" id="member-search" autocomplete="off" spellcheck="false" value="${esc(state.memberQuery)}">
       <p class="muted small">${esc(t('membersCount', { n: state.data.members.length }))}</p>
-      <div id="member-rows">${memberRows()}</div>`;
+      <div id="member-rows">${memberRows()}</div>
+      <div id="save-bar">${saveBar()}</div>`;
   }
 
   function panel() {
@@ -550,6 +629,7 @@
       if (retry) retry.addEventListener('click', () => run('state'));
       return;
     }
+    prunePicks();
     const focused = document.activeElement && document.activeElement.id;
     main.innerHTML = `
       <div class="admin-top">
@@ -857,6 +937,7 @@
         bindMemberToggles();
       });
       bindMemberToggles();
+      bindBar();
     }
   }
 
@@ -881,14 +962,43 @@
     });
   }
 
+  function syncRow(name) {
+    const row = Array.from(main.querySelectorAll('[data-active]')).find(box => box.dataset.active === name);
+    const item = row && row.closest('.member-row');
+    if (item) {
+      item.classList.toggle('is-changed', state.activePicks.has(name) || state.gemPicks.has(name));
+      const button = item.querySelector('[data-gem]');
+      if (button) {
+        const picked = state.gemPicks.has(name);
+        button.classList.toggle('is-picked', picked);
+        button.setAttribute('aria-pressed', String(picked));
+        button.textContent = t(picked ? 'gemPicked' : 'gemButton');
+      }
+    }
+    refreshBar();
+  }
+
   function bindMemberToggles() {
     main.querySelectorAll('[data-active]').forEach(box => {
       if (state.busy) box.disabled = true;
-      box.addEventListener('change', () => run('setActive', { name: box.dataset.active, active: box.checked }));
+      box.addEventListener('change', () => {
+        const name = box.dataset.active;
+        const member = state.data.members.find(item => item.name === name);
+        if (member && member.active === box.checked) state.activePicks.delete(name);
+        else state.activePicks.set(name, box.checked);
+        if (!box.checked) state.gemPicks.delete(name);
+        syncRow(name);
+      });
     });
     main.querySelectorAll('[data-gem]').forEach(button => {
       if (state.busy) button.disabled = true;
-      button.addEventListener('click', () => run('markGem', { name: button.dataset.gem }));
+      button.addEventListener('click', () => {
+        const name = button.dataset.gem;
+        if (state.activePicks.get(name) === false) return;
+        if (state.gemPicks.has(name)) state.gemPicks.delete(name);
+        else state.gemPicks.add(name);
+        syncRow(name);
+      });
     });
     main.querySelectorAll('[data-ungem]').forEach(button => {
       if (state.busy) button.disabled = true;

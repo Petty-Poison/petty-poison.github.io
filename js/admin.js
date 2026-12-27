@@ -27,6 +27,7 @@
     importNeed: null,
     importNames: [],
     draft: emptyDraft(),
+    result: { rank: '', score: '', date: '' },
     memberQuery: '',
     flowerQuery: '',
     newMember: '',
@@ -100,7 +101,10 @@
       tooLong: t('importTooLong'),
       name: t('nameInvalid'),
       exists: t('nameExists'),
-      inactive: t('gemInactive')
+      inactive: t('gemInactive'),
+      rank: t('resultInvalid'),
+      score: t('resultInvalid'),
+      date: t('resultInvalid')
     }[error] || t('failed');
   }
 
@@ -269,10 +273,51 @@
       </form>`;
   }
 
+  function today() {
+    const now = new Date();
+    return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
+  }
+
+  function resultCard() {
+    const draft = state.result;
+    const results = state.data.results || [];
+    const shown = n => new Intl.NumberFormat('en-GB').format(n);
+    return `
+      <form class="site-form card" id="result-form" novalidate>
+        <h2>${esc(t('resultTitle'))}</h2>
+        <p class="muted small">${esc(t('resultIntro'))}</p>
+        <div class="result-fields">
+          <div>
+            <label class="field-label" for="result-rank">${esc(t('resultRank'))}</label>
+            <input type="number" id="result-rank" data-result="rank" inputmode="numeric" min="1" max="9999" step="1" value="${esc(draft.rank)}">
+          </div>
+          <div>
+            <label class="field-label" for="result-score">${esc(t('resultScore'))}</label>
+            <input type="number" id="result-score" data-result="score" inputmode="numeric" min="0" step="1" value="${esc(draft.score)}">
+          </div>
+        </div>
+        <label class="field-label" for="result-date">${esc(t('resultDate'))}</label>
+        <input type="date" id="result-date" data-result="date" value="${esc(draft.date || today())}">
+        <button type="submit" class="button-primary">${esc(t('resultSave'))}</button>
+        ${results.length ? `
+          <h3>${esc(t('resultRecent'))}</h3>
+          <ul class="member-list">${results.map((item, i) => `
+            <li class="member-row">
+              <div>
+                <strong>${esc(t('resultLine', { rank: item.rank, score: shown(item.score) }))}</strong>
+                <p class="muted small">${esc(formatDate(item.date))}${i === 0 ? ` · ${esc(t('resultOnHome'))}` : ''}</p>
+              </div>
+              <button type="button" class="link-button" data-result-delete="${esc(item.date)}">${esc(t('delete'))}</button>
+            </li>`).join('')}
+          </ul>` : ''}
+      </form>`;
+  }
+
   function newsPanel() {
     const draft = state.draft;
     const list = state.data.announcements;
     return `
+      ${resultCard()}
       <form class="site-form card" id="news-form" novalidate>
         <h2>${esc(t(draft.ref ? 'newsEdit' : 'newsNew'))}</h2>
         <label class="field-label" for="news-en">${esc(t('newsEnglish'))}</label>
@@ -626,6 +671,30 @@
           return;
         }
         run('import', { text: state.importText, names }, afterImport);
+      });
+    }
+
+    const resultForm = document.getElementById('result-form');
+    if (resultForm) {
+      resultForm.querySelectorAll('[data-result]').forEach(field => {
+        field.addEventListener('input', () => { state.result[field.dataset.result] = field.value; });
+      });
+      resultForm.addEventListener('submit', event => {
+        event.preventDefault();
+        const draft = Object.assign({}, state.result, { date: state.result.date || today() });
+        const rank = Number(draft.rank);
+        const score = Number(draft.score);
+        if (!Number.isInteger(rank) || rank < 1 || !Number.isInteger(score) || score < 0 || String(draft.score).trim() === '') {
+          state.notice = t('resultInvalid');
+          render();
+          return;
+        }
+        run('saveResult', { rank, score, date: draft.date }, () => { state.result = { rank: '', score: '', date: '' }; });
+      });
+      resultForm.querySelectorAll('[data-result-delete]').forEach(button => {
+        button.addEventListener('click', () => {
+          if (window.confirm(t('resultDeleteConfirm'))) run('deleteResult', { date: button.dataset.resultDelete });
+        });
       });
     }
 

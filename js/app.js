@@ -97,6 +97,10 @@
     }).format(new Date(iso));
   }
 
+  function shortDate(iso) {
+    return new Intl.DateTimeFormat(CONFIG.locales[state.lang], { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(iso));
+  }
+
   function formatDateTime(iso) {
     return new Intl.DateTimeFormat(CONFIG.locales[state.lang], {
       day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'UTC', timeZoneName: 'short'
@@ -266,6 +270,27 @@
     return { running, when: t(running ? 'compEnds' : 'compStarts', { day: dayName, time }), left };
   }
 
+  function lastResultCard() {
+    const results = DATA && Array.isArray(DATA.results) ? DATA.results : [];
+    const result = results[0];
+    if (!result) return '';
+    const line = item => `<strong>${esc(t('lastRank', { n: item.rank }))}</strong> · ${esc(t('pts', { n: number(item.score) }))}`;
+    const past = results.slice(1);
+    return `
+      <section class="card last-result" aria-label="${esc(t('lastComp'))}">
+        <span class="last-result-icon" aria-hidden="true">🏆</span>
+        <div>
+          <p class="muted small">${esc(t('lastComp'))} · ${esc(formatDate(result.date))}</p>
+          <p class="last-result-line">${line(result)}</p>
+          ${past.length ? `
+          <details class="past-results">
+            <summary>${esc(t('pastResults'))}</summary>
+            <ul>${past.map(item => `<li><span class="muted">${esc(shortDate(item.date))}</span> <span class="past-score">${line(item)}</span></li>`).join('')}</ul>
+          </details>` : ''}
+        </div>
+      </section>`;
+  }
+
   function compCard() {
     const info = competitionInfo(new Date());
     const pinned = (DATA ? DATA.announcements : [])
@@ -308,6 +333,7 @@
         <h1 class="hero-name" translate="no">Petty Poison</h1>
         <p class="hero-orn" aria-hidden="true">.⋆❀°⋆.</p>
       </section>
+      ${lastResultCard()}
       ${compCard()}
       <div class="search-block">
         <label class="field-label" for="flower-search">${esc(t('homeTitle'))}</label>

@@ -2,6 +2,11 @@ window.SITE_DATA = {
   sample: true,
   updated: '2026-12-20T18:00:00Z',
   statusUpdated: '2026-12-21T12:30:00Z',
+  results: [
+    { date: '2026-12-21', rank: 3, score: 14200 },
+    { date: '2026-12-14', rank: 5, score: 12950 },
+    { date: '2026-12-07', rank: 4, score: 13400 }
+  ],
   announcements: [
     {
       date: '2026-12-21',

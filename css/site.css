@@ -826,6 +826,17 @@ textarea:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .member-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.5rem 0; border-top: 1px solid var(--line); }
 .member-row p { margin: 0.125rem 0 0; }
 .member-row.is-inactive strong { color: var(--muted); }
+.member-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.25rem 0.75rem; flex: none; max-width: 55%; }
+.gem-button { min-height: 2.5rem; padding: 0.25rem 0.75rem; }
+.lead-card { margin-bottom: 1rem; }
+.lead-card h3 { margin: 0.75rem 0 0.25rem; font-size: 1rem; }
+.lead-row { padding: 0.5rem 0; border-top: 1px solid var(--line); }
+.lead-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.lead-head select { width: auto; max-width: 60%; }
+.lead-row .field-label { margin: 0.375rem 0 0.125rem; }
+.lead-also { display: flex; gap: 0.5rem; }
+.lead-also input { flex: 1 1 auto; min-width: 0; }
+.lead-add { margin-top: 0.75rem; border-top: 1px solid var(--line); padding-top: 0.25rem; }
 .admin-footer { margin-top: 2rem; text-align: center; }
 #member-search { margin-bottom: 0.25rem; }
 #flower-search { margin-bottom: 0.5rem; }

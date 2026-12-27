@@ -4,6 +4,7 @@
   const KEY_STORE = 'adminKey';
   const TAB_STORE = 'adminTab';
   const REQUEST_TIMEOUT = 90000;
+  const ROLES = [['Leader', 'roleLeader'], ['Co-Leader', 'roleCoLeader'], ['Elder', 'roleElder'], ['Elite', 'roleElite']];
   const FLOWER_LIMIT = 30;
   const TABS = [
     ['inbox', 'tabInbox'],
@@ -28,7 +29,10 @@
     draft: emptyDraft(),
     memberQuery: '',
     flowerQuery: '',
-    newMember: ''
+    newMember: '',
+    leadOpen: false,
+    newLead: { name: '', role: '' },
+    alsoDrafts: {}
   };
 
   const main = document.getElementById('main');
@@ -95,7 +99,8 @@
       empty: t('importEmpty'),
       tooLong: t('importTooLong'),
       name: t('nameInvalid'),
-      exists: t('nameExists')
+      exists: t('nameExists'),
+      inactive: t('gemInactive')
     }[error] || t('failed');
   }
 
@@ -363,7 +368,9 @@
         member.minimum !== '' ? t('minimumShort', { n: member.minimum }) : t('noMinimum'),
         member.lastSynced ? t('synced', { date: formatDate(member.lastSynced) }) : t('neverSynced')
       ];
-      if (member.active && member.status && TEXT['status_' + member.status]) details.unshift(t('status_' + member.status));
+      const stale = ['Gem', 'Hero'].includes(member.status) && !member.done;
+      if (member.active && member.status && !stale && TEXT['status_' + member.status]) details.unshift(t('status_' + member.status));
+      if (member.pendingGem) details.push(t('gemPending'));
       const id = 'member-' + encodeURIComponent(member.name).replace(/[^a-zA-Z0-9]/g, '_');
       return `
         <li class="member-row${member.active ? '' : ' is-inactive'}">
@@ -371,13 +378,72 @@
             <strong translate="no">${esc(member.name)}</strong>${member.active ? '' : ` <span class="chip chip-neutral">${esc(t('inactiveTag'))}</span>`}
             <p class="muted small">${esc(details.join(' · '))}</p>
           </div>
-          <label class="check-row" for="${id}"><input type="checkbox" id="${id}" data-active="${esc(member.name)}"${member.active ? ' checked' : ''}> ${esc(t('activeLabel'))}</label>
+          <div class="member-actions">
+            ${member.active && !member.done ? `<button type="button" class="button-secondary gem-button" data-gem="${esc(member.name)}" aria-label="${esc(t('gemLabel', { name: member.name }))}">${esc(t('gemButton'))}</button>` : ''}
+            ${member.pendingGem ? `<button type="button" class="link-button" data-ungem="${esc(member.name)}" aria-label="${esc(t('undoGemLabel', { name: member.name }))}">${esc(t('undoGem'))}</button>` : ''}
+            <label class="check-row" for="${id}"><input type="checkbox" id="${id}" data-active="${esc(member.name)}"${member.active ? ' checked' : ''}> ${esc(t('activeLabel'))}</label>
+          </div>
         </li>`;
     }).join('')}</ul>`;
   }
 
+  function roleOptions(selected, blankKey) {
+    return `<option value="">${esc(t(blankKey))}</option>` + ROLES.map(([value, key]) =>
+      `<option value="${value}"${selected === value ? ' selected' : ''}>${esc(t(key))}</option>`).join('');
+  }
+
+  function slug(name) {
+    return encodeURIComponent(name).replace(/[^a-zA-Z0-9]/g, '_');
+  }
+
+  function leadershipCard() {
+    const byName = (a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' });
+    const members = state.data.members;
+    const leaders = members.filter(member => member.role);
+    const groups = ROLES.map(([value, key]) => {
+      const people = leaders.filter(member => member.role === value).sort(byName);
+      if (!people.length) return '';
+      return `
+        <h3>${esc(t(key))}</h3>
+        <ul class="member-list">${people.map(member => {
+          const id = slug(member.name);
+          const draft = state.alsoDrafts[member.name] !== undefined ? state.alsoDrafts[member.name] : member.also;
+          return `
+          <li class="lead-row">
+            <div class="lead-head">
+              <strong translate="no">${esc(member.name)}</strong>
+              <label class="sr-only" for="role-${id}">${esc(t('roleFor', { name: member.name }))}</label>
+              <select id="role-${id}" data-role="${esc(member.name)}">${roleOptions(member.role, 'roleRemove')}</select>
+            </div>
+            <label class="field-label small" for="also-${id}">${esc(t('alsoLabel'))}</label>
+            <div class="lead-also">
+              <input type="text" id="also-${id}" data-also="${esc(member.name)}" maxlength="100" autocomplete="off" spellcheck="false" value="${esc(draft)}">
+              <button type="button" class="button-secondary" data-also-save="${esc(member.name)}">${esc(t('alsoSave'))}</button>
+            </div>
+          </li>`;
+        }).join('')}</ul>`;
+    }).join('');
+    const others = members.filter(member => !member.role).sort(byName);
+    return `
+      <details class="card florist-group lead-card" id="lead-card"${state.leadOpen ? ' open' : ''}>
+        <summary><h2>${esc(t('leadTitle'))} <span class="muted small">(${leaders.length})</span></h2></summary>
+        <p class="muted small">${esc(t('leadIntro'))}</p>
+        ${groups || `<p class="muted">${esc(t('leadNone'))}</p>`}
+        <form class="site-form lead-add" id="lead-form" novalidate>
+          <h3>${esc(t('leadAdd'))}</h3>
+          <label class="field-label" for="lead-name">${esc(t('leadWho'))}</label>
+          <select id="lead-name"><option value="">${esc(t('namesChoose'))}</option>${others.map(member =>
+            `<option value="${esc(member.name)}"${state.newLead.name === member.name ? ' selected' : ''}>${esc(member.name)}</option>`).join('')}</select>
+          <label class="field-label" for="lead-role">${esc(t('leadRole'))}</label>
+          <select id="lead-role">${roleOptions(state.newLead.role, 'roleChoose')}</select>
+          <button type="submit" class="button-primary">${esc(t('leadAddButton'))}</button>
+        </form>
+      </details>`;
+  }
+
   function membersPanel() {
     return `
+      ${leadershipCard()}
       <form class="site-form card" id="member-form" novalidate>
         <h2>${esc(t('membersAdd'))}</h2>
         <label class="field-label" for="member-name">${esc(t('membersName'))}</label>
@@ -620,6 +686,45 @@
       bindOverrides();
     }
 
+    const leadCard = document.getElementById('lead-card');
+    if (leadCard) {
+      leadCard.addEventListener('toggle', () => { state.leadOpen = leadCard.open; });
+      leadCard.querySelectorAll('[data-role]').forEach(select => {
+        select.addEventListener('change', () => {
+          const name = select.dataset.role;
+          if (!select.value && !window.confirm(t('roleRemoveConfirm', { name }))) {
+            render();
+            return;
+          }
+          run('setRole', { name, role: select.value }, () => { delete state.alsoDrafts[name]; });
+        });
+      });
+      leadCard.querySelectorAll('[data-also]').forEach(input => {
+        input.addEventListener('input', () => { state.alsoDrafts[input.dataset.also] = input.value; });
+      });
+      leadCard.querySelectorAll('[data-also-save]').forEach(button => {
+        button.addEventListener('click', () => {
+          const name = button.dataset.alsoSave;
+          const member = state.data.members.find(item => item.name === name);
+          const value = state.alsoDrafts[name] !== undefined ? state.alsoDrafts[name] : (member ? member.also : '');
+          run('setAlso', { name, also: value }, () => { delete state.alsoDrafts[name]; });
+        });
+      });
+      const leadName = document.getElementById('lead-name');
+      const leadRole = document.getElementById('lead-role');
+      leadName.addEventListener('change', () => { state.newLead.name = leadName.value; });
+      leadRole.addEventListener('change', () => { state.newLead.role = leadRole.value; });
+      document.getElementById('lead-form').addEventListener('submit', event => {
+        event.preventDefault();
+        if (!state.newLead.name || !state.newLead.role) {
+          state.notice = t('leadPick');
+          render();
+          return;
+        }
+        run('setRole', { name: state.newLead.name, role: state.newLead.role }, () => { state.newLead = { name: '', role: '' }; });
+      });
+    }
+
     const memberForm = document.getElementById('member-form');
     if (memberForm) {
       const name = document.getElementById('member-name');
@@ -669,6 +774,14 @@
     main.querySelectorAll('[data-active]').forEach(box => {
       if (state.busy) box.disabled = true;
       box.addEventListener('change', () => run('setActive', { name: box.dataset.active, active: box.checked }));
+    });
+    main.querySelectorAll('[data-gem]').forEach(button => {
+      if (state.busy) button.disabled = true;
+      button.addEventListener('click', () => run('markGem', { name: button.dataset.gem }));
+    });
+    main.querySelectorAll('[data-ungem]').forEach(button => {
+      if (state.busy) button.disabled = true;
+      button.addEventListener('click', () => run('undoGem', { name: button.dataset.ungem }));
     });
   }
 

@@ -4,7 +4,7 @@
   const USE_SAMPLE = new URLSearchParams(location.search).has('sample') || !CONFIG.dataUrl;
   const DATA_KEY = 'siteData';
   const DATA_PAGES = ['flower', 'board', 'florists', 'news', 'update'];
-  const FETCH_PAGES = DATA_PAGES.concat('home');
+  const FETCH_PAGES = DATA_PAGES.concat('home', 'requirements');
   let DATA = null;
   let dataProblem = '';
   const LANGS = CONFIG.languages.map(item => item[0]);
@@ -590,7 +590,8 @@
   }
 
   function leadershipList() {
-    return `<dl class="leaders">${CONFIG.leadership.map(group => `
+    const groups = DATA && Array.isArray(DATA.leadership) && DATA.leadership.length ? DATA.leadership : CONFIG.leadership;
+    return `<dl class="leaders">${groups.map(group => `
         <div class="leader-group">
           <dt>${esc(t('role_' + group.role))}</dt>
           ${sortedBy(group.names.map(entry => typeof entry === 'string' ? { name: entry, also: [] } : entry), person => person.name).map(person => {

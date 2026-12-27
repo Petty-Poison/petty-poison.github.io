@@ -3,7 +3,7 @@
   const TEXT = window.SITE_TEXT;
   const USE_SAMPLE = new URLSearchParams(location.search).has('sample') || !CONFIG.dataUrl;
   const DATA_KEY = 'siteData';
-  const DATA_PAGES = ['flower', 'board', 'florists', 'news', 'update'];
+  const DATA_PAGES = ['flower', 'board', 'florists', 'guild', 'update'];
   const FETCH_PAGES = DATA_PAGES.concat('home', 'requirements');
   let DATA = null;
   let dataProblem = '';
@@ -15,7 +15,7 @@
     ['index.html', 'home', 'navHome', '⌂'],
     ['board.html', 'board', 'navBoard', '♛'],
     ['florists.html', 'florists', 'navFlorists', '✿'],
-    ['news.html', 'news', 'navNews', '✦'],
+    ['guild.html', 'guild', 'navGuild', '✦'],
     ['update.html', 'update', 'navUpdate', '✎']
   ];
   const FLASK = `<svg class="crest" viewBox="0 0 120 130" aria-hidden="true" focusable="false">
@@ -274,21 +274,21 @@
     const results = DATA && Array.isArray(DATA.results) ? DATA.results : [];
     const result = results[0];
     if (!result) return '';
-    const line = item => `<strong>${esc(t('lastRank', { n: item.rank }))}</strong> · ${esc(t('pts', { n: number(item.score) }))}`;
-    const past = results.slice(1);
     return `
-      <section class="card last-result" aria-label="${esc(t('lastComp'))}">
-        <span class="last-result-icon" aria-hidden="true">🏆</span>
-        <div>
-          <p class="muted small">${esc(t('lastComp'))} · ${esc(formatDate(result.date))}</p>
-          <p class="last-result-line">${line(result)}</p>
-          ${past.length ? `
-          <details class="past-results">
-            <summary>${esc(t('pastResults'))}</summary>
-            <ul>${past.map(item => `<li><span class="muted">${esc(shortDate(item.date))}</span> <span class="past-score">${line(item)}</span></li>`).join('')}</ul>
-          </details>` : ''}
-        </div>
-      </section>`;
+      <a class="card last-result" href="guild.html#results">
+        <span aria-hidden="true">🏆</span>
+        <span class="last-result-text">${esc(t('lastComp'))}: <strong>${esc(t('lastRank', { n: result.rank }))}</strong> · ${esc(t('pts', { n: number(result.score) }))}</span>
+        <span class="last-result-go" aria-hidden="true">→</span>
+      </a>`;
+  }
+
+  function guildStats() {
+    const guild = DATA && DATA.guild;
+    if (!guild) return '';
+    const parts = [];
+    if (guild.rank) parts.push(t('guildRank', { rank: guild.rank }));
+    if (guild.level) parts.push(t('guildLevel', { n: guild.level }));
+    return parts.length ? `<p class="guild-stats">${parts.map(esc).join(' · ')}</p>` : '';
   }
 
   function compCard() {
@@ -299,7 +299,7 @@
     const note = pinned ? `
         <details class="comp-pinned">
           <summary><span aria-hidden="true">📌</span> <span class="pinned-text">${esc(announcementText(pinned))}</span></summary>
-          <p class="muted small">${esc(formatDate(pinned.date))}${autoNote(pinned)} · <a href="news.html">${esc(t('newsTitle'))} →</a></p>
+          <p class="muted small">${esc(formatDate(pinned.date))}${autoNote(pinned)} · <a href="guild.html">${esc(t('annTitle'))} →</a></p>
         </details>` : '';
     const goals = [
       [t('goalComp', { points: number(CONFIG.competitionPoints), quests: CONFIG.competitionQuests })],
@@ -319,7 +319,7 @@
       ['board.html', '♛', 'navBoard', 'guideQuests'],
       ['florists.html', '✿', 'navFlorists', 'guideFlorists'],
       ['update.html', '✎', 'updateFlowers', 'guideUpdate'],
-      ['news.html', '✦', 'navNews', 'guideNews']
+      ['guild.html', '✦', 'navGuild', 'guideGuild']
     ];
     return `<nav class="tool-grid" aria-label="${esc(t('toolsLabel'))}">${tools.map(([href, icon, key, about]) => `
       <a class="card tool" href="${href}"><span class="tool-icon" aria-hidden="true">${icon}</span><span class="tool-text"><span>${esc(t(key))}</span><span class="tool-about">${esc(t(about))}</span></span></a>`).join('')}
@@ -332,6 +332,7 @@
         ${FLASK}
         <h1 class="hero-name" translate="no">Petty Poison</h1>
         <p class="hero-orn" aria-hidden="true">.⋆❀°⋆.</p>
+        ${guildStats()}
       </section>
       ${lastResultCard()}
       ${compCard()}
@@ -604,15 +605,31 @@
     renderFloristList();
   }
 
-  function renderNews(main) {
+  function renderGuild(main) {
     const items = DATA.announcements.slice().sort((a, b) => b.date.localeCompare(a.date));
+    const results = Array.isArray(DATA.results) ? DATA.results : [];
     main.innerHTML = `
-      <h1>${esc(t('newsTitle'))}</h1>
+      <h1>${esc(t('navGuild'))}</h1>
+      ${guildStats()}
+      <h2 class="section-title">${esc(t('annTitle'))}</h2>
       ${items.length ? items.map(item => `
         <article class="card">
           <p class="muted small">${esc(formatDate(item.date))}${isPinnedNow(item) ? ` · ${esc(t('pinned'))}` : ''}${autoNote(item)}</p>
           <p>${esc(announcementText(item))}</p>
-        </article>`).join('') : `<p class="muted">${esc(t('noNews'))}</p>`}`;
+        </article>`).join('') : `<p class="muted">${esc(t('noNews'))}</p>`}
+      ${results.length ? `
+      <section class="card" id="results">
+        <h2>${esc(t('resultsTitle'))}</h2>
+        <ul class="result-list">${results.map(item => `
+          <li><span class="muted">${esc(shortDate(item.date))}</span> <span class="past-score"><strong>${esc(t('lastRank', { n: item.rank }))}</strong> · ${esc(t('pts', { n: number(item.score) }))}</span></li>`).join('')}
+        </ul>
+      </section>` : ''}
+      <section class="card" id="leadership">
+        <h2>${esc(t('leadershipTitle'))}</h2>
+        <p>${esc(t('leadershipIntro'))}</p>
+        ${leadershipList()}
+      </section>
+      <p class="page-foot"><a href="requirements.html">${esc(t('requirementsLink'))}</a></p>`;
   }
 
   function leadershipList() {
@@ -1008,7 +1025,7 @@
     flower: [renderFlower, null],
     board: [renderBoard, 'navBoard'],
     florists: [renderFlorists, 'floristsTitle'],
-    news: [renderNews, 'newsTitle'],
+    guild: [renderGuild, 'navGuild'],
     requirements: [renderRequirements, 'reqTitle'],
     update: [renderUpdate, 'updateFlowers']
   };

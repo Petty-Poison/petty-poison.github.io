@@ -845,19 +845,17 @@ textarea:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .override-field { flex: 0 0 10rem; }
 .override-field .field-label { margin: 0 0 0.125rem; }
 .page-foot { margin-top: 1.5rem; }
-.last-result { display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.625rem 1rem; margin-bottom: 0.75rem; }
-.last-result p { margin: 0; }
-.last-result-icon { font-size: 1.75rem; line-height: 1; }
-.last-result-line { font-size: 1.0625rem; }
+.last-result { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.875rem; margin-bottom: 0.75rem; color: var(--text); text-decoration: none; font-size: 0.9375rem; }
+.last-result-text { flex: 1 1 auto; min-width: 0; }
+.last-result-go { flex: none; color: var(--link); }
+.last-result:hover { border-color: var(--field-line); }
+.guild-stats { margin: 0.25rem 0 0; color: var(--muted); font-size: 0.875rem; font-weight: 600; letter-spacing: 0.02em; }
+.site-main > h1 + .guild-stats { margin: -0.25rem 0 0.75rem; }
 .result-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
 #result-form { margin-bottom: 1rem; }
 #result-form h3 { margin: 1rem 0 0.25rem; font-size: 1rem; }
-.last-result > div { flex: 1 1 auto; min-width: 0; }
-.past-results { margin-top: 0.375rem; }
-.past-results > summary { cursor: pointer; color: var(--link); font-size: 0.875rem; min-height: 2rem; display: flex; align-items: center; gap: 0.375rem; list-style: none; }
-.past-results > summary::-webkit-details-marker { display: none; }
-.past-results > summary::before { content: "▸"; color: var(--highlight); }
-.past-results[open] > summary::before { content: "▾"; }
 .past-score { white-space: nowrap; }
-.past-results ul { list-style: none; margin: 0.25rem 0 0; padding: 0; }
-.past-results li { display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.25rem 0; border-top: 1px solid var(--line); font-size: 0.9375rem; }
+.result-list { list-style: none; margin: 0; padding: 0; }
+.result-list li { display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.25rem 0; border-top: 1px solid var(--line); font-size: 0.9375rem; }
+.section-title { margin: 1rem 0 0.5rem; }
+.result-list li:first-child { border-top: 0; }

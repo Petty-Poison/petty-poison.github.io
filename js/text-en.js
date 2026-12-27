@@ -5,7 +5,7 @@ window.SITE_TEXT.en = {
   navHome: 'Home',
   navBoard: 'Quests',
   navFlorists: 'Florists',
-  navNews: 'News',
+  navGuild: 'Guild',
   navUpdate: 'Update',
   langLabel: 'Language',
   toLightLabel: 'Switch to light mode',
@@ -18,7 +18,7 @@ window.SITE_TEXT.en = {
   guideQuests: 'Keep and Reroll lists for this comp.',
   guideFlorists: 'Members, their flowers, and quest status.',
   guideUpdate: 'Not on Discord? Update your flowers here.',
-  guideNews: 'Comp news and announcements from leadership.',
+  guideGuild: 'Announcements, comp results and leadership.',
   searchHint: 'Type at least 2 letters.',
   noMatch: 'Not found. Ask in guild chat.',
   moreMatches: 'Keep typing to narrow it down.',
@@ -65,7 +65,8 @@ window.SITE_TEXT.en = {
   noMinimum: 'No minimum',
   noFlorists: 'No florists match.',
 
-  newsTitle: 'News',
+  annTitle: 'Announcements',
+  resultsTitle: 'Comp results',
   noNews: 'No announcements yet.',
 
 
@@ -107,7 +108,8 @@ window.SITE_TEXT.en = {
   goalComp: '**{points} pts** · all **{quests} quests** 💎',
   lastComp: 'Last comp',
   lastRank: 'Rank #{n}',
-  pastResults: 'Previous weeks',
+  guildRank: '{rank}-rank guild',
+  guildLevel: 'Level {n}',
   goalReroll: 'Reroll **under {n} pts** + the [[Reroll list]]',
   allRequirements: 'All requirements →',
   toolsLabel: 'Guild tools',

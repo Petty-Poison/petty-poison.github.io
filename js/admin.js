@@ -28,6 +28,7 @@
     importNames: [],
     draft: emptyDraft(),
     result: { rank: '', score: '', date: '' },
+    guildDraft: null,
     memberQuery: '',
     flowerQuery: '',
     newMember: '',
@@ -104,7 +105,9 @@
       inactive: t('gemInactive'),
       rank: t('resultInvalid'),
       score: t('resultInvalid'),
-      date: t('resultInvalid')
+      date: t('resultInvalid'),
+      guildRank: t('guildRankInvalid'),
+      guildLevel: t('guildLevelInvalid')
     }[error] || t('failed');
   }
 
@@ -278,6 +281,27 @@
     return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
   }
 
+  function guildCard() {
+    const saved = state.data.guild || { rank: '', level: 0 };
+    const draft = state.guildDraft || { rank: saved.rank || '', level: saved.level ? String(saved.level) : '' };
+    return `
+      <form class="site-form card" id="guild-form" novalidate>
+        <h2>${esc(t('guildTitle'))}</h2>
+        <p class="muted small">${esc(t('guildIntro'))}</p>
+        <div class="result-fields">
+          <div>
+            <label class="field-label" for="guild-rank">${esc(t('guildRankLabel'))}</label>
+            <input type="text" id="guild-rank" data-guild="rank" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(draft.rank)}">
+          </div>
+          <div>
+            <label class="field-label" for="guild-level">${esc(t('guildLevelLabel'))}</label>
+            <input type="number" id="guild-level" data-guild="level" inputmode="numeric" min="1" max="999" step="1" value="${esc(draft.level)}">
+          </div>
+        </div>
+        <button type="submit" class="button-primary">${esc(t('guildSave'))}</button>
+      </form>`;
+  }
+
   function resultCard() {
     const draft = state.result;
     const results = state.data.results || [];
@@ -317,6 +341,7 @@
     const draft = state.draft;
     const list = state.data.announcements;
     return `
+      ${guildCard()}
       ${resultCard()}
       <form class="site-form card" id="news-form" novalidate>
         <h2>${esc(t(draft.ref ? 'newsEdit' : 'newsNew'))}</h2>
@@ -671,6 +696,23 @@
           return;
         }
         run('import', { text: state.importText, names }, afterImport);
+      });
+    }
+
+    const guildForm = document.getElementById('guild-form');
+    if (guildForm) {
+      guildForm.querySelectorAll('[data-guild]').forEach(field => {
+        field.addEventListener('input', () => {
+          const saved = state.data.guild || { rank: '', level: 0 };
+          state.guildDraft = state.guildDraft || { rank: saved.rank || '', level: saved.level ? String(saved.level) : '' };
+          state.guildDraft[field.dataset.guild] = field.value;
+        });
+      });
+      guildForm.addEventListener('submit', event => {
+        event.preventDefault();
+        const saved = state.data.guild || { rank: '', level: 0 };
+        const draft = state.guildDraft || { rank: saved.rank || '', level: saved.level ? String(saved.level) : '' };
+        run('saveGuild', { rank: draft.rank.trim(), level: draft.level }, () => { state.guildDraft = null; });
       });
     }
 

@@ -22,6 +22,7 @@
   };
   const HISTORY_WEEKS = 6;
   const SEARCH_DELAY = 200;
+  const COMP_END_DAYS = 5;
   const MEMBER_VIEWS = [['comp', 'viewComp'], ['roster', 'viewRoster'], ['history', 'viewHistory']];
   const VISITORS_SHOWN = 5;
   const FULL_QUESTS = (window.SITE_CONFIG && SITE_CONFIG.competitionQuests) || 24;
@@ -516,8 +517,17 @@
     return `${head}<ul class="member-list">${members.map(member => roster ? rosterRow(member) : compRow(member)).join('')}</ul>`;
   }
 
+  function currentCompEnd() {
+    const config = window.SITE_CONFIG || {};
+    const start = new Date();
+    start.setUTCHours(config.competitionStartHour || 0, 0, 0, 0);
+    if (start > new Date()) start.setUTCDate(start.getUTCDate() - 1);
+    start.setUTCDate(start.getUTCDate() - ((start.getUTCDay() - (config.competitionStartDay || 0) + 7) % 7));
+    return new Date(start.getTime() + COMP_END_DAYS * 864e5).toISOString().slice(0, 10);
+  }
+
   function historyWeeks() {
-    const ends = new Set();
+    const ends = new Set([currentCompEnd()]);
     state.data.members.forEach(member => (member.history || []).forEach(item => ends.add(item.end)));
     return Array.from(ends).sort().reverse().slice(0, HISTORY_WEEKS);
   }
@@ -529,6 +539,7 @@
   function historyTable(members, weeks) {
     if (!weeks.length) return `<p class="muted">${esc(t('historyNone'))}</p>`;
     const shown = n => new Intl.NumberFormat('en-GB').format(n);
+    const current = currentCompEnd();
     const cell = (member, end) => {
       const item = (member.history || []).find(entry => entry.end === end);
       if (!item) return `<td class="muted">–</td>`;
@@ -540,7 +551,7 @@
       <div class="history-wrap" tabindex="0" role="region" aria-label="${esc(t('historyCaption'))}">
         <table class="history-table">
           <caption class="sr-only">${esc(t('historyCaption'))}</caption>
-          <thead><tr><th scope="col">${esc(t('colFlorist'))}</th>${weeks.map(end => `<th scope="col">${esc(formatDate(end))}</th>`).join('')}</tr></thead>
+          <thead><tr><th scope="col">${esc(t('colFlorist'))}</th>${weeks.map(end => `<th scope="col">${esc(formatDate(end))}${end === current ? `<span class="history-now">${esc(t('historyNow'))}</span>` : ''}</th>`).join('')}</tr></thead>
           <tbody>${members.map(member => `<tr><th scope="row" translate="no">${esc(member.name)}</th>${weeks.map(end => cell(member, end)).join('')}</tr>`).join('')}</tbody>
         </table>
       </div>`;
@@ -857,7 +868,7 @@
   function membersPanel() {
     const view = state.memberView;
     return `
-      <div class="tabs view-switch" role="group" aria-label="${esc(t('viewLabel'))}">
+      <div class="view-switch" role="group" aria-label="${esc(t('viewLabel'))}">
         ${MEMBER_VIEWS.map(([id, key]) => `<button type="button" data-view="${id}" aria-pressed="${view === id}">${esc(t(key))}</button>`).join('')}
       </div>
       ${view === 'roster' ? rosterCards() : `<p class="muted small">${esc(t(view === 'history' ? 'historyIntro' : 'compIntro'))}</p>`}

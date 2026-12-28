@@ -25,7 +25,7 @@ window.ADMIN_HELP = {
       title: 'Before Tuesday’s reset',
       intro: 'The comp closes Sunday. The new week starts **Tuesday 09:00 UTC** (4 AM US Eastern).',
       steps: [
-        ['**Members → Comp** → **Needs score** → type each score.', 'Tap **0** for anyone who didn’t play.'],
+        ['**Members → This comp** → **Needs score** → type each score.', 'Tap **0** for anyone who didn’t play.'],
         ['Type the quest count for anyone who did fewer than 24.', 'Gem marks already have 24. **Under 24 quests** lists anyone below.'],
         'Tap **Save**.',
         'Clear **To Paste**.'
@@ -38,7 +38,7 @@ window.ADMIN_HELP = {
       id: 'done',
       title: 'Marking people done (Gem)',
       steps: [
-        ['**Members → Comp** → tap **💎 Gem** for each person who finished.', 'The **Not done** filter helps you find them.'],
+        ['**Members → This comp** → tap **💎 Gem** for each person who finished.', 'The **Not done** filter helps you find them.'],
         ['Tap **Save**.', 'Their quests fill in as 24.'],
         '**To Paste** → copy `/mark` into Discord → tick **Sent**.'
       ],
@@ -95,7 +95,7 @@ window.ADMIN_HELP = {
       steps: [
         ['**Flowers tab:** set a flower to **Always Keep** or **Always Reroll**.', '**Normal** goes back to the usual rules.'],
         '**Guild leadership** (Members → Roster): roles shown on the Guild page.',
-        ['**Members → History:** everyone’s last 6 comps side by side.', 'Score on top, quests below. **Under 24 quests** shows only people who fell short.'],
+        ['**Members → Past comps:** everyone’s last 6 comps side by side.', 'Score, then quests. **Under 24 quests** shows only people who fell short.'],
         ['**Forget this device** (bottom of the admin page): signs you out of admin.', 'Use it on a shared phone or computer.']
       ]
     },

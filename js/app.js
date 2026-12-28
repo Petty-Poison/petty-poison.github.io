@@ -3,12 +3,18 @@
   const TEXT = window.SITE_TEXT;
   const USE_SAMPLE = new URLSearchParams(location.search).has('sample') || !CONFIG.dataUrl;
   const DATA_KEY = 'siteData';
+  const DATA_TIME_KEY = 'siteDataTime';
+  const FRESH_MS = 2 * 60 * 1000;
+  const ACCESS_KEY = 'siteAccess';
+  const VISIT_KEY = 'visitLogged';
+  const LOCKED = Boolean(CONFIG.siteLock) && !USE_SAMPLE;
   const DATA_PAGES = ['flower', 'board', 'florists', 'guild', 'update'];
   const FETCH_PAGES = DATA_PAGES.concat('home', 'requirements');
   let DATA = null;
   let dataProblem = '';
   const LANGS = CONFIG.languages.map(item => item[0]);
   const PAGE = document.body.dataset.page;
+  const lock = { busy: false, error: '', value: '' };
   const state = { lang: 'en', query: '', floristQuery: '', boardQuery: '', tab: 'keep', openGroups: { available: true }, closedRarity: {} };
 
   const NAV = [
@@ -44,6 +50,57 @@
 
   function save(key, value) {
     try { localStorage.setItem(key, value); } catch (error) {}
+  }
+
+  function readAccess() {
+    try {
+      const value = JSON.parse(readSaved(ACCESS_KEY));
+      if (value && typeof value.p === 'string') return { p: value.p, name: typeof value.name === 'string' ? value.name : '' };
+    } catch (error) {}
+    return { p: '', name: '' };
+  }
+
+  const access = readAccess();
+
+  function saveAccess() {
+    save(ACCESS_KEY, JSON.stringify(access));
+  }
+
+  function forget(key) {
+    try { localStorage.removeItem(key); } catch (error) {}
+  }
+
+  function today() {
+    const now = new Date();
+    return [now.getFullYear(), now.getMonth() + 1, now.getDate()].join('-');
+  }
+
+  function activeNames() {
+    return DATA ? DATA.florists.filter(item => item.status !== 'inactive').map(item => item.name).sort(byName) : [];
+  }
+
+  function lockStep() {
+    if (!LOCKED) return '';
+    if (!access.p) return 'password';
+    if (!access.name) return 'name';
+    if (DATA && !activeNames().includes(access.name)) return 'name';
+    return '';
+  }
+
+  function dataUrl(extra) {
+    const params = new URLSearchParams(extra || {});
+    if (LOCKED && access.p) params.set('p', access.p);
+    const query = params.toString();
+    return query ? CONFIG.dataUrl + (CONFIG.dataUrl.includes('?') ? '&' : '?') + query : CONFIG.dataUrl;
+  }
+
+  function lockOut() {
+    access.p = '';
+    saveAccess();
+    forget(DATA_KEY);
+    DATA = null;
+    lock.error = t('lockChanged');
+    render();
   }
 
   function pickLang() {
@@ -265,7 +322,7 @@
       left = t(days === 1 ? p + 'DayOne' : p + 'Days', { n: days });
     }
     const locale = CONFIG.locales[state.lang] || 'en-GB';
-    const dayName = new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' }).format(target);
+    const dayName = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' }).format(target);
     const time = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'UTC' }).format(target);
     return { running, when: t(running ? 'compEnds' : 'compStarts', { day: dayName, time }), left };
   }
@@ -310,7 +367,7 @@
       <section class="card comp-card" aria-label="${esc(t('boardTitle'))}">
         <p class="comp-when"><strong>${esc(info.when)}</strong> <span class="pill">${esc(info.left)}</span></p>
         <ul class="goals">${goals.map(([goal, href]) => `<li><span aria-hidden="true">✿</span><span>${rich(goal, href)}</span></li>`).join('')}</ul>
-        <a href="requirements.html">${esc(t('allRequirements'))}</a>${note}
+        <a class="comp-more small" href="requirements.html">${esc(t('allRequirements'))}</a>${note}
       </section>`;
   }
 
@@ -342,8 +399,10 @@
       </div>
       <div id="search-results" class="search-results" aria-live="polite"></div>
       ${toolGrid()}
-      ${DATA ? `<p class="muted small">${esc(t('dataUpdated', { date: formatDate(DATA.updated) }))}</p>` : ''}`;
+      ${DATA ? `<p class="muted small">${esc(t('dataUpdated', { date: formatDate(DATA.updated) }))}</p>` : ''}
+      ${whoLine()}`;
     bindSearch();
+    bindWho();
   }
 
   function bindSearch(onChange) {
@@ -403,7 +462,7 @@
       sections += ownerSection(t('canTake'), sortedBy(flower.canTake, item => item.name).map(canTakeItem));
       if (flower.canTake.some(owner => owner.favorite)) sections = sections.replace(/<\/section>$/, `<p class="small">${favoriteKey()}</p></section>`);
       if (flower.done.length) {
-        sections += ownerSection(t('doneWeek'), sortedBy(flower.done, item => item.name).map(item => `<li>${keep(item.name)}</li>`));
+        sections += ownerSection(t('doneWeek'), sortedBy(flower.done.map(item => (typeof item === 'string' ? item : item.name)), name => name).map(name => `<li>${keep(name)}</li>`));
       }
       if (flower.inactive.length) {
         sections += ownerSection(t('inactive'), sortedBy(flower.inactive, name => name).map(name => `<li>${keep(name)}</li>`));
@@ -536,8 +595,30 @@
     return byName(a.name, b.name);
   }
 
+  function scoreLine(florist) {
+    const scores = Array.isArray(florist.scores) ? florist.scores : [];
+    if (!scores.length) return '';
+    const first = scores[0];
+    return first.current
+      ? t('scoreThis', { n: number(first.score) })
+      : t('scoreLast', { n: number(first.score), date: shortDate(first.end) });
+  }
+
+  function pastScores(florist) {
+    const scores = Array.isArray(florist.scores) ? florist.scores.slice(1) : [];
+    if (!scores.length) return '';
+    return `
+      <details class="past-scores">
+        <summary class="small">${esc(t('pastScores', { n: scores.length }))}</summary>
+        <ul class="score-list small">
+          ${scores.map(item => `<li><span>${esc(t('compOf', { date: shortDate(item.end) }))}</span><strong>${esc(number(item.score))}</strong></li>`).join('')}
+        </ul>
+      </details>`;
+  }
+
   function floristRow(florist) {
     const minimum = florist.minimum !== '' ? t('minimum', { n: florist.minimum }) : t('noMinimum');
+    const score = scoreLine(florist);
     const top = florist.top.length ? `
       <ol class="top-flowers">
         ${florist.top.map(flower => `
@@ -550,11 +631,15 @@
       <li>
         <details class="florist-row">
           <summary>
-            <span class="florist-name">${keep(florist.name)}</span>
+            <span class="florist-main">
+              <span class="florist-name">${keep(florist.name)}</span>
+              ${score ? `<span class="florist-score small">${esc(score)}</span>` : ''}
+            </span>
             <span class="muted small">${esc(t('flowerCount', { n: florist.flowerCount }))}</span>
           </summary>
           <div class="florist-detail">
             <p class="small muted">${esc(minimum)}</p>
+            ${pastScores(florist)}
             ${florist.top.length ? `<p class="small top-head"><strong>${esc(t('topFlowers'))}</strong>${florist.top.some(flower => flower.favorite) ? favoriteKey() : ''}</p>` : ''}
             ${top}
           </div>
@@ -698,6 +783,10 @@
       .then(text => {
         const value = JSON.parse(text);
         if (!value || value.service !== 'petty-poison' || typeof value.ok !== 'boolean') throw new Error('shape');
+        if (value.ok === false && value.error === 'locked' && LOCKED) {
+          lockOut();
+          throw new Error('locked');
+        }
         return value;
       })
       .finally(() => clearTimeout(timer));
@@ -708,7 +797,7 @@
     return requestJson(CONFIG.dataUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(Object.assign({}, payload, LOCKED ? { p: access.p } : {}))
     });
   }
 
@@ -724,7 +813,7 @@
         }
       });
     }
-    return requestJson(`${CONFIG.dataUrl}?florist=${encodeURIComponent(name)}`);
+    return requestJson(dataUrl({ florist: name }));
   }
 
   function nameOptions(selected) {
@@ -878,7 +967,7 @@
         <label class="field-label" for="u-search">${esc(t('searchFlowers'))}</label>
         <input type="search" id="u-search" autocomplete="off" spellcheck="false" placeholder="${esc(t('searchPlaceholder'))}">
         <ul id="u-results" class="pick-list" aria-live="polite"></ul>
-        <h3 class="chosen-title">${esc(t('yourChanges'))} <span id="u-chosen-count" class="muted small"></span></h3>
+        <h2 class="chosen-title">${esc(t('yourChanges'))} <span id="u-chosen-count" class="muted small"></span></h2>
         <ul id="u-chosen" class="chosen-list"></ul>
       </fieldset>
       <fieldset class="card form-section">
@@ -1005,7 +1094,7 @@
       <form id="update-form" class="site-form" novalidate>
         <label class="field-label" for="u-name">${esc(t('yourName'))}</label>
         <select id="u-name">${nameOptions(updateForm.name)}</select>
-        <p class="muted small">${esc(t('notListed'))}</p>
+        <p class="muted small">${esc(t('lockNotListed', { name: CONFIG.contactName }))}</p>
         <div id="u-body"></div>
         ${honeypot()}
       </form>
@@ -1049,20 +1138,135 @@
     return Boolean(a) && Boolean(b) && strip(a) === strip(b);
   }
 
-  function fetchData() {
+  function fetchData(password) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), CONFIG.dataTimeout);
-    return fetch(CONFIG.dataUrl, { signal: controller.signal, cache: 'no-store' })
+    const extra = {};
+    if (password !== undefined) extra.p = password;
+    const logging = LOCKED && password === undefined && access.name && readSaved(VISIT_KEY) !== today();
+    if (logging) {
+      extra.who = access.name;
+      extra.lang = state.lang;
+    }
+    const url = password !== undefined
+      ? CONFIG.dataUrl + (CONFIG.dataUrl.includes('?') ? '&' : '?') + new URLSearchParams(extra).toString()
+      : dataUrl(extra);
+    return fetch(url, { signal: controller.signal, cache: 'no-store' })
       .then(response => {
         if (!response.ok) throw new Error('status');
         return response.text();
       })
       .then(text => {
         const value = JSON.parse(text);
+        if (value && value.service === 'petty-poison' && value.error === 'locked') throw new Error('locked');
         if (!isSiteData(value)) throw new Error('shape');
+        if (logging) save(VISIT_KEY, today());
         return value;
       })
       .finally(() => clearTimeout(timer));
+  }
+
+  function lockCard(body) {
+    return `
+      <section class="card lock-card">
+        ${FLASK}
+        <h1 translate="no">Petty Poison</h1>
+        ${body}
+      </section>`;
+  }
+
+  function renderLock(main) {
+    document.body.classList.add('is-locked');
+    const step = lockStep();
+    if (step === 'name' && !DATA) {
+      renderWaiting(main);
+      return;
+    }
+    const error = `<p class="lock-error" id="lock-error" role="alert">${esc(lock.error)}</p>`;
+    if (step === 'password') {
+      main.innerHTML = lockCard(`
+        <p>${esc(t('lockIntro'))}</p>
+        <form id="lock-form" class="site-form" novalidate>
+          <label class="field-label" for="lock-password">${esc(t('lockPassword'))}</label>
+          <input type="text" id="lock-password" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" value="${esc(lock.value)}">
+          <button type="submit" class="button-primary"${lock.busy ? ' disabled' : ''}>${esc(t(lock.busy ? 'lockChecking' : 'lockNext'))}</button>
+          ${error}
+        </form>`);
+      const input = document.getElementById('lock-password');
+      document.getElementById('lock-form').addEventListener('submit', event => {
+        event.preventDefault();
+        const value = input.value.trim();
+        if (!value || lock.busy) return;
+        lock.value = value;
+        lock.busy = true;
+        lock.error = '';
+        render();
+        fetchData(value)
+          .then(fresh => {
+            access.p = value;
+            lock.value = '';
+            saveAccess();
+            DATA = fresh;
+            dataProblem = '';
+            save(DATA_KEY, JSON.stringify(fresh));
+            save(DATA_TIME_KEY, String(Date.now()));
+          })
+          .catch(error => {
+            lock.error = t(error && error.message === 'locked' ? 'lockWrong' : 'dataFailed');
+          })
+          .finally(() => {
+            lock.busy = false;
+            render();
+            const again = document.getElementById('lock-password') || document.getElementById('lock-name');
+            if (again) again.focus();
+          });
+      });
+      return;
+    }
+    const names = activeNames();
+    main.innerHTML = lockCard(`
+      <p>${esc(t('lockWho'))}</p>
+      <form id="lock-form" class="site-form" novalidate>
+        <label class="field-label" for="lock-name">${esc(t('yourName'))}</label>
+        <select id="lock-name">
+          <option value="">${esc(t('chooseName'))}</option>
+          ${names.map(name => `<option value="${esc(name)}"${name === access.name || name === readSaved('myName') ? ' selected' : ''}>${esc(name)}</option>`).join('')}
+        </select>
+        <p class="muted small">${esc(t('lockNotListed', { name: CONFIG.contactName }))}</p>
+        <button type="submit" class="button-primary">${esc(t('lockEnter'))}</button>
+        ${error}
+      </form>`);
+    document.getElementById('lock-form').addEventListener('submit', event => {
+      event.preventDefault();
+      const name = document.getElementById('lock-name').value;
+      if (!names.includes(name)) {
+        lock.error = t('lockPickName');
+        render();
+        return;
+      }
+      access.name = name;
+      saveAccess();
+      save('myName', name);
+      lock.error = '';
+      render();
+      loadData();
+    });
+  }
+
+  function whoLine() {
+    if (!LOCKED || !access.name) return '';
+    return `<p class="who-line small muted">${esc(t('signedInAs', { name: access.name }))} · <button type="button" class="link-button" id="not-me">${esc(t('notMe'))}</button></p>`;
+  }
+
+  function bindWho() {
+    const button = document.getElementById('not-me');
+    if (button) button.addEventListener('click', () => {
+      access.name = '';
+      saveAccess();
+      forget(VISIT_KEY);
+      forget('myName');
+      render();
+    });
   }
 
   function problemCard() {
@@ -1093,10 +1297,12 @@
   }
 
   function loadData() {
+    if (LOCKED && !access.p) return;
     fetchData()
       .then(fresh => {
         dataProblem = '';
         save(DATA_KEY, JSON.stringify(fresh));
+        save(DATA_TIME_KEY, String(Date.now()));
         if (sameData(fresh, DATA)) {
           DATA = fresh;
           return;
@@ -1104,7 +1310,11 @@
         DATA = fresh;
         render();
       })
-      .catch(() => {
+      .catch(error => {
+        if (error && error.message === 'locked') {
+          lockOut();
+          return;
+        }
         dataProblem = 'failed';
         render();
       });
@@ -1164,6 +1374,13 @@
     const main = document.getElementById('main');
     const focused = document.activeElement && document.activeElement.id ? document.activeElement : null;
     const caret = focused && typeof focused.selectionStart === 'number' ? [focused.selectionStart, focused.selectionEnd] : null;
+    if (lockStep()) {
+      renderLock(main);
+      updateChrome();
+      document.title = 'Petty Poison';
+      return;
+    }
+    document.body.classList.remove('is-locked');
     const needsData = DATA_PAGES.includes(PAGE);
     const result = needsData && !DATA ? renderWaiting(main) : renderPage(main);
     if (FETCH_PAGES.includes(PAGE) && DATA) {
@@ -1192,6 +1409,8 @@
   } else {
     DATA = savedData();
     render();
-    if (FETCH_PAGES.includes(PAGE)) loadData();
+    const age = Date.now() - (Number(readSaved(DATA_TIME_KEY)) || 0);
+    const fresh = DATA && age >= 0 && age < FRESH_MS;
+    if (FETCH_PAGES.includes(PAGE) && !fresh) loadData();
   }
 })();

@@ -3,6 +3,7 @@
   const TEXT = window.ADMIN_TEXT;
   const KEY_STORE = 'adminKey';
   const TAB_STORE = 'adminTab';
+  const SENT_STORE = 'adminSent';
   const REQUEST_TIMEOUT = 90000;
   const ROLES = [['Leader', 'roleLeader'], ['Co-Leader', 'roleCoLeader'], ['Elder', 'roleElder'], ['Elite', 'roleElite']];
   const FLOWER_LIMIT = 30;
@@ -14,6 +15,7 @@
     ['news', 'tabNews'],
     ['members', 'tabMembers']
   ];
+  const MEMBER_FILTERS = [['all', 'filterAll'], ['score', 'filterScore'], ['todo', 'filterTodo']];
 
   const state = {
     key: '',
@@ -36,7 +38,14 @@
     newLead: { name: '', role: '' },
     alsoDrafts: {},
     gemPicks: new Set(),
-    activePicks: new Map()
+    activePicks: new Map(),
+    scorePicks: new Map(),
+    lastOpen: new Set(),
+    accessOpen: false,
+    passwordDraft: null,
+    addOpen: false,
+    memberFilter: 'all',
+    sentPicks: new Map()
   };
 
   const main = document.getElementById('main');
@@ -99,6 +108,10 @@
   function errorText(error) {
     return {
       busy: t('busy'),
+      memberScore: t('scoreInvalidAny'),
+      setup: t('needSetup'),
+      password: t('passwordInvalid'),
+      bad: t('outdated'),
       gone: t('gone'),
       empty: t('importEmpty'),
       tooLong: state.tab === 'members' ? t('failed') : t('importTooLong'),
@@ -134,11 +147,30 @@
       .finally(() => clearTimeout(timer));
   }
 
+  function readSentPicks() {
+    try {
+      const list = JSON.parse(readStore(SENT_STORE) || '[]');
+      return new Map(Array.isArray(list) ? list.filter(item => Array.isArray(item) && typeof item[0] === 'string').map(item => [item[0], item[1] === true]) : []);
+    } catch (error) {
+      return new Map();
+    }
+  }
+
+  function saveSentPicks() {
+    writeStore(SENT_STORE, state.sentPicks.size ? JSON.stringify(Array.from(state.sentPicks)) : '');
+  }
+
+  function isSent(item) {
+    return state.sentPicks.has(item.command) ? state.sentPicks.get(item.command) : item.sent;
+  }
+
   function run(op, extra, after) {
     if (state.busy) return Promise.resolve();
     state.busy = true;
     state.notice = t('working');
     render();
+    const flushed = Array.from(state.sentPicks, ([command, sent]) => ({ command, sent }));
+    if (flushed.length) extra = Object.assign({}, extra, { sent: flushed });
     return request(op, extra)
       .then(result => {
         state.busy = false;
@@ -161,6 +193,10 @@
         }
         state.data = result.state;
         state.loadFailed = false;
+        flushed.forEach(item => {
+          if (state.sentPicks.get(item.command) === item.sent) state.sentPicks.delete(item.command);
+        });
+        saveSentPicks();
         state.notice = result.message || '';
         if (after) after(result);
         render();
@@ -228,19 +264,19 @@
   function pastePanel() {
     const items = state.data.toPaste;
     if (!items.length) return `<p class="muted">${esc(t('pasteEmpty'))}</p>`;
-    const anySent = items.some(item => item.sent);
+    const sentCount = items.filter(isSent).length;
     return `
       <p class="muted small">${esc(t('pasteIntro'))}</p>
       ${items.map((item, i) => `
-        <article class="card admin-item${item.sent ? ' is-sent' : ''}">
+        <article class="card admin-item${isSent(item) ? ' is-sent' : ''}">
           <code class="command" id="command-${i}" translate="no">${esc(item.command)}</code>
           <div class="admin-actions">
             <button type="button" class="button-secondary" data-copy="${i}">${esc(t('copy'))}</button>
-            <label class="check-row"><input type="checkbox" data-sent="${i}"${item.sent ? ' checked' : ''}> ${esc(t('sentLabel'))}</label>
+            <label class="check-row"><input type="checkbox" id="sent-${i}" data-sent="${i}"${isSent(item) ? ' checked' : ''}> ${esc(t('sentLabel'))}</label>
           </div>
         </article>`).join('')}
-      ${anySent ? `
-        <button type="button" class="button-primary" id="clear-sent">${esc(t('clearSent'))}</button>
+      ${sentCount ? `
+        <button type="button" class="button-primary" id="clear-sent">${esc(t('clearSentCount', { n: sentCount }))}</button>
         <p class="muted small">${esc(t('clearSentHelp'))}</p>` : ''}`;
   }
 
@@ -428,11 +464,27 @@
       <div id="flower-rows">${flowerRows()}</div>`;
   }
 
-  function memberRows() {
+  function filteredMembers() {
     const q = fold(state.memberQuery.trim());
-    const members = state.data.members
-      .filter(member => !q || fold(member.name).includes(q))
+    const tests = {
+      all: () => true,
+      score: member => member.active && member.score === '' && !state.scorePicks.has(scoreKey('this', member.name)),
+      todo: member => member.active && !member.done
+    };
+    const test = tests[state.memberFilter] || tests.all;
+    return state.data.members
+      .filter(member => (!q || fold(member.name).includes(q)) && test(member))
       .sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
+  }
+
+  function refreshMembers() {
+    document.getElementById('member-rows').innerHTML = memberRows();
+    document.getElementById('member-count').textContent = t('membersCount', { n: filteredMembers().length });
+    bindMemberToggles();
+  }
+
+  function memberRows() {
+    const members = filteredMembers();
     if (!members.length) return `<p class="muted">${esc(t('membersNoMatch'))}</p>`;
     const head = `
       <div class="member-head" aria-hidden="true">
@@ -447,9 +499,10 @@
       const stale = ['Gem', 'Hero'].includes(member.status) && !member.done;
       if (member.active && member.status && !stale && TEXT['status_' + member.status]) details.unshift(t('status_' + member.status));
       if (member.pendingGem) details.push(t('gemPending'));
+      if (state.data.hasVisits) details.push(member.lastVisit ? t('seen', { date: formatDate(member.lastVisit) }) : t('neverSeen'));
       const id = 'member-' + encodeURIComponent(member.name).replace(/[^a-zA-Z0-9]/g, '_');
       const active = state.activePicks.has(member.name) ? state.activePicks.get(member.name) : member.active;
-      const changed = state.activePicks.has(member.name) || state.gemPicks.has(member.name);
+      const changed = isChanged(member.name);
       return `
         <li class="member-row${member.active ? '' : ' is-inactive'}${changed ? ' is-changed' : ''}">
           <div>
@@ -464,8 +517,52 @@
             }</span>
             <span class="member-active"><input type="checkbox" id="${id}" data-active="${esc(member.name)}"${active ? ' checked' : ''}><label class="sr-only" for="${id}">${esc(t('activeFor', { name: member.name }))}</label></span>
           </div>
+          ${member.active && state.data.hasScores ? scoreFields(member) : ''}
         </li>`;
     }).join('')}</ul>`;
+  }
+
+  function scoreKey(week, name) {
+    return week + '\n' + name;
+  }
+
+  function scoreValue(member, week) {
+    const key = scoreKey(week, member.name);
+    if (state.scorePicks.has(key)) return state.scorePicks.get(key);
+    const saved = week === 'this' ? member.score : member.lastScore;
+    return saved === '' || saved === undefined ? '' : String(saved);
+  }
+
+  function scoreInput(member, week) {
+    const id = `score-${week}-${slug(member.name)}`;
+    return `
+      <span class="score-field">
+        <label class="small" for="${id}">${esc(t(week === 'this' ? 'scoreThisLabel' : 'scoreLastLabel'))}</label>
+        <input type="text" id="${id}" class="score-input" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off" data-score="${week}" data-name="${esc(member.name)}" value="${esc(scoreValue(member, week))}">
+        <button type="button" class="button-secondary zero-button" data-zero="${week}" data-name="${esc(member.name)}" aria-label="${esc(t('zeroLabel', { name: member.name }))}">0</button>
+      </span>`;
+  }
+
+  function scoreFields(member) {
+    const shown = n => new Intl.NumberFormat('en-GB').format(n);
+    const lastOpen = state.lastOpen.has(member.name) || state.scorePicks.has(scoreKey('last', member.name));
+    const last = lastOpen ? scoreInput(member, 'last')
+      : `<span class="score-last small muted">${member.lastScore === '' ? '' : esc(t('lastComp', { n: shown(member.lastScore) })) + ' · '}<button type="button" class="link-button" data-addlast="${esc(member.name)}">${esc(t(member.lastScore === '' ? 'addLast' : 'editLast'))}</button></span>`;
+    return `<div class="member-score">${scoreInput(member, 'this')}${last}</div>`;
+  }
+
+  function isChanged(name) {
+    return state.activePicks.has(name) || state.gemPicks.has(name) ||
+      state.scorePicks.has(scoreKey('this', name)) || state.scorePicks.has(scoreKey('last', name));
+  }
+
+  function setScorePick(week, name, value) {
+    const member = state.data.members.find(item => item.name === name);
+    if (!member) return;
+    const saved = week === 'this' ? member.score : member.lastScore;
+    const clean = value.trim();
+    if (clean === (saved === '' ? '' : String(saved))) state.scorePicks.delete(scoreKey(week, name));
+    else state.scorePicks.set(scoreKey(week, name), clean);
   }
 
   function gemButton(name) {
@@ -475,6 +572,10 @@
 
   function prunePicks() {
     if (!state.data) return;
+    const commands = new Map(state.data.toPaste.map(item => [item.command, item.sent]));
+    state.sentPicks.forEach((value, command) => {
+      if (!commands.has(command) || commands.get(command) === value) state.sentPicks.delete(command);
+    });
     const members = new Map(state.data.members.map(member => [member.name, member]));
     state.gemPicks.forEach(name => {
       const member = members.get(name);
@@ -484,10 +585,16 @@
       const member = members.get(name);
       if (!member || member.active === value) state.activePicks.delete(name);
     });
+    state.scorePicks.forEach((value, key) => {
+      const [week, name] = key.split('\n');
+      const member = members.get(name);
+      const saved = member ? (week === 'this' ? member.score : member.lastScore) : '';
+      if (!member || value === (saved === '' ? '' : String(saved))) state.scorePicks.delete(key);
+    });
   }
 
   function pickCount() {
-    return state.gemPicks.size + state.activePicks.size;
+    return state.gemPicks.size + state.activePicks.size + state.scorePicks.size;
   }
 
   function saveBar() {
@@ -495,6 +602,7 @@
     if (!count) return '';
     const parts = [];
     if (state.gemPicks.size) parts.push(t('barGem', { n: state.gemPicks.size }));
+    if (state.scorePicks.size) parts.push(state.scorePicks.size === 1 ? t('barScoreOne') : t('barScores', { n: state.scorePicks.size }));
     if (state.activePicks.size) parts.push(state.activePicks.size === 1 ? t('barActiveOne') : t('barActive', { n: state.activePicks.size }));
     return `
       <div class="save-bar" role="region" aria-label="${esc(t('barLabel'))}">
@@ -521,6 +629,8 @@
     if (clear) clear.addEventListener('click', () => {
       state.gemPicks.clear();
       state.activePicks.clear();
+      state.scorePicks.clear();
+      state.lastOpen.clear();
       document.getElementById('member-rows').innerHTML = memberRows();
       bindMemberToggles();
       refreshBar();
@@ -528,9 +638,21 @@
     if (save) save.addEventListener('click', () => {
       const gem = Array.from(state.gemPicks);
       const active = Array.from(state.activePicks, ([name, value]) => ({ name, active: value }));
-      run('saveMembers', { gem, active }, () => {
+      const scores = Array.from(state.scorePicks, ([key, value]) => {
+        const [week, name] = key.split('\n');
+        return { name, week, score: value };
+      });
+      const bad = scores.find(item => item.score !== '' && !/^\d{1,8}$/.test(item.score));
+      if (bad) {
+        state.notice = t('scoreInvalid', { name: bad.name });
+        render();
+        return;
+      }
+      run('saveMembers', { gem, active, scores }, () => {
         state.gemPicks.clear();
         state.activePicks.clear();
+        state.scorePicks.clear();
+        state.lastOpen.clear();
       });
     });
   }
@@ -589,18 +711,45 @@
       </details>`;
   }
 
+  function accessCard() {
+    const visitors = state.data.visitors || [];
+    const password = state.passwordDraft !== null ? state.passwordDraft : state.data.sitePassword || '';
+    return `
+      <details class="card florist-group lead-card" id="access-card"${state.accessOpen ? ' open' : ''}>
+        <summary><h2>${esc(t('accessTitle'))} <span class="muted small">(${visitors.length})</span></h2></summary>
+        <form class="site-form" id="password-form" novalidate>
+          <label class="field-label" for="site-password">${esc(t('passwordLabel'))}</label>
+          <div class="lead-also">
+            <input type="text" id="site-password" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(password)}">
+            <button type="submit" class="button-secondary">${esc(t('passwordSave'))}</button>
+          </div>
+          <p class="muted small">${esc(t(state.data.sitePassword ? 'passwordOn' : 'passwordOff'))}</p>
+        </form>
+        <h3>${esc(t('visitorsTitle'))}</h3>
+        ${!state.data.hasVisits ? `<p class="muted small">${esc(t('needSetup'))}</p>`
+          : visitors.length ? `<ul class="result-list">${visitors.map(item => `<li><span translate="no">${esc(item.name)}</span><span class="muted">${esc(t('visitDays', { n: item.visits, date: formatDate(item.last) }))}</span></li>`).join('')}</ul>`
+          : `<p class="muted small">${esc(t('visitorsNone'))}</p>`}
+      </details>`;
+  }
+
   function membersPanel() {
     return `
       ${leadershipCard()}
-      <form class="site-form card" id="member-form" novalidate>
-        <h2>${esc(t('membersAdd'))}</h2>
-        <label class="field-label" for="member-name">${esc(t('membersName'))}</label>
-        <input type="text" id="member-name" maxlength="40" autocomplete="off" spellcheck="false" value="${esc(state.newMember)}">
-        <button type="submit" class="button-primary">${esc(t('membersAddButton'))}</button>
-      </form>
+      ${accessCard()}
+      <details class="card florist-group lead-card" id="add-card"${state.addOpen ? ' open' : ''}>
+        <summary><h2>${esc(t('membersAdd'))}</h2></summary>
+        <form class="site-form" id="member-form" novalidate>
+          <label class="field-label" for="member-name">${esc(t('membersName'))}</label>
+          <input type="text" id="member-name" maxlength="40" autocomplete="off" spellcheck="false" value="${esc(state.newMember)}">
+          <button type="submit" class="button-primary">${esc(t('membersAddButton'))}</button>
+        </form>
+      </details>
       <label class="field-label" for="member-search">${esc(t('membersSearch'))}</label>
       <input type="search" id="member-search" autocomplete="off" spellcheck="false" value="${esc(state.memberQuery)}">
-      <p class="muted small">${esc(t('membersCount', { n: state.data.members.length }))}</p>
+      <div class="filter-row" role="group" aria-label="${esc(t('filterLabel'))}">
+        ${MEMBER_FILTERS.map(([id, key]) => `<button type="button" class="filter-chip" data-filter="${id}" aria-pressed="${state.memberFilter === id}">${esc(t(key))}</button>`).join('')}
+      </div>
+      <p class="muted small" id="member-count">${esc(t('membersCount', { n: filteredMembers().length }))}</p>
       <div id="member-rows">${memberRows()}</div>
       <div id="save-bar">${saveBar()}</div>`;
   }
@@ -724,7 +873,11 @@
     });
     main.querySelectorAll('[data-sent]').forEach(box => {
       box.addEventListener('change', () => {
-        run('sent', { command: state.data.toPaste[Number(box.dataset.sent)].command, sent: box.checked });
+        const item = state.data.toPaste[Number(box.dataset.sent)];
+        if (box.checked === item.sent) state.sentPicks.delete(item.command);
+        else state.sentPicks.set(item.command, box.checked);
+        saveSentPicks();
+        render();
       });
     });
     const clearSent = document.getElementById('clear-sent');
@@ -877,6 +1030,19 @@
       bindOverrides();
     }
 
+    const accessCardEl = document.getElementById('access-card');
+    if (accessCardEl) {
+      accessCardEl.addEventListener('toggle', () => { state.accessOpen = accessCardEl.open; });
+      const passwordInput = document.getElementById('site-password');
+      passwordInput.addEventListener('input', () => { state.passwordDraft = passwordInput.value; });
+      document.getElementById('password-form').addEventListener('submit', event => {
+        event.preventDefault();
+        const value = passwordInput.value.trim();
+        if (!value && !window.confirm(t('passwordRemoveConfirm'))) return;
+        run('savePassword', { password: value }, () => { state.passwordDraft = null; });
+      });
+    }
+
     const leadCard = document.getElementById('lead-card');
     if (leadCard) {
       leadCard.addEventListener('toggle', () => { state.leadOpen = leadCard.open; });
@@ -933,9 +1099,17 @@
       const search = document.getElementById('member-search');
       search.addEventListener('input', () => {
         state.memberQuery = search.value;
-        document.getElementById('member-rows').innerHTML = memberRows();
-        bindMemberToggles();
+        refreshMembers();
       });
+      main.querySelectorAll('[data-filter]').forEach(button => {
+        button.addEventListener('click', () => {
+          state.memberFilter = button.dataset.filter;
+          main.querySelectorAll('[data-filter]').forEach(other => other.setAttribute('aria-pressed', String(other === button)));
+          refreshMembers();
+        });
+      });
+      const addCard = document.getElementById('add-card');
+      addCard.addEventListener('toggle', () => { state.addOpen = addCard.open; });
       bindMemberToggles();
       bindBar();
     }
@@ -966,7 +1140,7 @@
     const row = Array.from(main.querySelectorAll('[data-active]')).find(box => box.dataset.active === name);
     const item = row && row.closest('.member-row');
     if (item) {
-      item.classList.toggle('is-changed', state.activePicks.has(name) || state.gemPicks.has(name));
+      item.classList.toggle('is-changed', isChanged(name));
       const button = item.querySelector('[data-gem]');
       if (button) {
         const picked = state.gemPicks.has(name);
@@ -1004,11 +1178,41 @@
       if (state.busy) button.disabled = true;
       button.addEventListener('click', () => run('undoGem', { name: button.dataset.ungem }));
     });
+    main.querySelectorAll('[data-score]').forEach(input => {
+      if (state.busy) input.disabled = true;
+      input.addEventListener('input', () => {
+        setScorePick(input.dataset.score, input.dataset.name, input.value);
+        syncRow(input.dataset.name);
+      });
+    });
+    main.querySelectorAll('[data-zero]').forEach(button => {
+      if (state.busy) button.disabled = true;
+      button.addEventListener('click', () => {
+        const input = button.parentElement.querySelector('[data-score]');
+        input.value = '0';
+        setScorePick(button.dataset.zero, button.dataset.name, '0');
+        syncRow(button.dataset.name);
+      });
+    });
+    main.querySelectorAll('[data-addlast]').forEach(button => {
+      if (state.busy) button.disabled = true;
+      button.addEventListener('click', () => {
+        const name = button.dataset.addlast;
+        state.lastOpen.add(name);
+        const box = button.closest('.member-score');
+        const member = state.data.members.find(item => item.name === name);
+        box.outerHTML = scoreFields(member);
+        bindMemberToggles();
+        const input = document.getElementById(`score-last-${slug(name)}`);
+        if (input) input.focus();
+      });
+    });
   }
 
   document.title = `${t('title')} · Petty Poison`;
   document.getElementById('view-site').textContent = t('viewSite');
   state.key = takeKey();
+  state.sentPicks = readSentPicks();
   if (!TABS.some(([id]) => id === state.tab)) state.tab = 'inbox';
   render();
   if (state.key) run('state');

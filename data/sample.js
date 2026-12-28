@@ -161,7 +161,8 @@ window.SITE_DATA = {
         { name: 'Crystal Ocean Palace', rarity: 'UR', points: 30, bonus: 0, favorite: false },
         { name: 'Angel of Paradise', rarity: 'UR', points: 29, bonus: 1, favorite: false }
       ],
-      rarityPoints: { UR: 156, SSR: 100 }
+      rarityPoints: { UR: 156, SSR: 100 },
+      scores: [{ end: '2026-12-20', score: 1180, current: false }, { end: '2026-12-13', score: 0, current: false }]
     },
     {
       name: 'Sablewren', status: 'standard', minimum: 25, totalPoints: 402, flowerCount: 17,
@@ -211,7 +212,7 @@ window.SITE_DATA = {
       ],
       rarityPoints: { UR: 61, SSR: 75 }
     },
-    { name: 'Velvetine', status: 'gem', minimum: 25, totalPoints: 340, flowerCount: 16, top: [], rarityPoints: { UR: 90, SSR: 50 } },
+    { name: 'Velvetine', status: 'gem', minimum: 25, totalPoints: 340, flowerCount: 16, top: [], rarityPoints: { UR: 90, SSR: 50 }, scores: [{ end: '2026-12-27', score: 1310, current: true }, { end: '2026-12-20', score: 1205, current: false }, { end: '2026-12-13', score: 1250, current: false }] },
     { name: 'Foxglove Fae', status: 'gem', minimum: 25, totalPoints: 290, flowerCount: 13, top: [], rarityPoints: { UR: 60, SSR: 50 } },
     { name: 'Nightshade Nell', status: 'hero', minimum: 25, totalPoints: 420, flowerCount: 18, top: [], rarityPoints: { UR: 120, SSR: 25 } },
     { name: 'Hemlock Hollow', status: 'inactive', minimum: '', totalPoints: 150, flowerCount: 8, top: [], rarityPoints: { UR: 31 } }

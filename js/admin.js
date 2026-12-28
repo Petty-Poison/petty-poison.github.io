@@ -21,6 +21,7 @@
     history: [['all', 'filterEveryone'], ['short', 'filterShort']]
   };
   const HISTORY_WEEKS = 6;
+  const SEARCH_DELAY = 200;
   const MEMBER_VIEWS = [['comp', 'viewComp'], ['roster', 'viewRoster'], ['history', 'viewHistory']];
   const VISITORS_SHOWN = 5;
   const FULL_QUESTS = (window.SITE_CONFIG && SITE_CONFIG.competitionQuests) || 24;
@@ -1215,9 +1216,11 @@
 
     const search = document.getElementById('member-search');
     if (search) {
+      let searchTimer = 0;
       search.addEventListener('input', () => {
         state.memberQuery = search.value;
-        refreshMembers();
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(refreshMembers, SEARCH_DELAY);
       });
       main.querySelectorAll('[data-filter]').forEach(button => {
         button.addEventListener('click', () => {

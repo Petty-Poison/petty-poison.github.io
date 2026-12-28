@@ -17,9 +17,11 @@
   ];
   const MEMBER_FILTERS = {
     comp: [['all', 'filterEveryone'], ['todo', 'filterTodo'], ['score', 'filterScore'], ['quests', 'filterQuests']],
-    roster: [['active', 'filterActive'], ['all', 'filterAll']]
+    roster: [['active', 'filterActive'], ['all', 'filterAll']],
+    history: [['all', 'filterEveryone'], ['short', 'filterShort']]
   };
-  const MEMBER_VIEWS = [['comp', 'viewComp'], ['roster', 'viewRoster']];
+  const HISTORY_WEEKS = 6;
+  const MEMBER_VIEWS = [['comp', 'viewComp'], ['roster', 'viewRoster'], ['history', 'viewHistory']];
   const VISITORS_SHOWN = 5;
   const FULL_QUESTS = (window.SITE_CONFIG && SITE_CONFIG.competitionQuests) || 24;
   const SAVED_FIELD = { score: { this: 'score', last: 'lastScore' }, quests: { this: 'quests', last: 'lastQuests' } };
@@ -55,7 +57,7 @@
     fixName: '',
     fixTo: '',
     memberView: 'comp',
-    memberFilter: { comp: 'all', roster: 'active' },
+    memberFilter: { comp: 'all', roster: 'active', history: 'all' },
     sentPicks: new Map()
   };
 
@@ -479,13 +481,14 @@
 
   function filteredMembers() {
     const q = fold(state.memberQuery.trim());
-    const comp = state.memberView === 'comp';
+    const comp = state.memberView !== 'roster';
     const tests = {
       all: member => !comp || member.active,
       active: member => member.active,
       score: member => member.active && member.score === '' && !state.scorePicks.has(scoreKey('score', 'this', member.name)),
       quests: member => member.active && [member.quests, member.lastQuests].some(n => n !== '' && n !== undefined && n < FULL_QUESTS),
-      todo: member => member.active && !member.done
+      todo: member => member.active && !member.done,
+      short: member => member.active && isShort(member, historyWeeks())
     };
     const test = tests[state.memberFilter[state.memberView]] || tests.all;
     return state.data.members
@@ -501,6 +504,7 @@
 
   function memberRows() {
     const members = filteredMembers();
+    if (state.memberView === 'history') return members.length ? historyTable(members, historyWeeks()) : `<p class="muted">${esc(t('membersNoMatch'))}</p>`;
     const roster = state.memberView === 'roster';
     if (!members.length) return `<p class="muted">${esc(t(roster && state.memberFilter.roster === 'all' ? 'membersNoMatch' : roster ? 'membersNoMatchFilter' : 'membersNoMatch'))}</p>`;
     const head = `
@@ -509,6 +513,36 @@
         <span class="member-cols member-cols-one"><span>${esc(t(roster ? 'colActive' : 'colGem'))}</span></span>
       </div>`;
     return `${head}<ul class="member-list">${members.map(member => roster ? rosterRow(member) : compRow(member)).join('')}</ul>`;
+  }
+
+  function historyWeeks() {
+    const ends = new Set();
+    state.data.members.forEach(member => (member.history || []).forEach(item => ends.add(item.end)));
+    return Array.from(ends).sort().reverse().slice(0, HISTORY_WEEKS);
+  }
+
+  function isShort(member, weeks) {
+    return (member.history || []).some(item => weeks.includes(item.end) && item.quests !== '' && item.quests < FULL_QUESTS);
+  }
+
+  function historyTable(members, weeks) {
+    if (!weeks.length) return `<p class="muted">${esc(t('historyNone'))}</p>`;
+    const shown = n => new Intl.NumberFormat('en-GB').format(n);
+    const cell = (member, end) => {
+      const item = (member.history || []).find(entry => entry.end === end);
+      if (!item) return `<td class="muted">–</td>`;
+      const short = item.quests !== '' && item.quests < FULL_QUESTS;
+      const quests = item.quests === '' ? '' : `<span class="history-quests${short ? ' is-short' : ''}">${esc(t(short ? 'historyShortCell' : 'historyQuestsCell', { n: item.quests }))}</span>`;
+      return `<td><span class="history-score">${item.score === '' ? '–' : esc(shown(item.score))}</span>${quests}</td>`;
+    };
+    return `
+      <div class="history-wrap" tabindex="0" role="region" aria-label="${esc(t('historyCaption'))}">
+        <table class="history-table">
+          <caption class="sr-only">${esc(t('historyCaption'))}</caption>
+          <thead><tr><th scope="col">${esc(t('colFlorist'))}</th>${weeks.map(end => `<th scope="col">${esc(formatDate(end))}</th>`).join('')}</tr></thead>
+          <tbody>${members.map(member => `<tr><th scope="row" translate="no">${esc(member.name)}</th>${weeks.map(end => cell(member, end)).join('')}</tr>`).join('')}</tbody>
+        </table>
+      </div>`;
   }
 
   function rosterRow(member) {
@@ -825,7 +859,7 @@
       <div class="tabs view-switch" role="group" aria-label="${esc(t('viewLabel'))}">
         ${MEMBER_VIEWS.map(([id, key]) => `<button type="button" data-view="${id}" aria-pressed="${view === id}">${esc(t(key))}</button>`).join('')}
       </div>
-      ${view === 'roster' ? rosterCards() : `<p class="muted small">${esc(t('compIntro'))}</p>`}
+      ${view === 'roster' ? rosterCards() : `<p class="muted small">${esc(t(view === 'history' ? 'historyIntro' : 'compIntro'))}</p>`}
       <label class="field-label" for="member-search">${esc(t('membersSearch'))}</label>
       <input type="search" id="member-search" autocomplete="off" spellcheck="false" value="${esc(state.memberQuery)}">
       <div class="filter-row" role="group" aria-label="${esc(t('filterLabel'))}">

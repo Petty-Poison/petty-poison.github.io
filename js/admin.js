@@ -517,17 +517,20 @@
     return `${head}<ul class="member-list">${members.map(member => roster ? rosterRow(member) : compRow(member)).join('')}</ul>`;
   }
 
-  function currentCompEnd() {
+  function liveComp() {
     const config = window.SITE_CONFIG || {};
-    const start = new Date();
+    const now = new Date();
+    const start = new Date(now);
     start.setUTCHours(config.competitionStartHour || 0, 0, 0, 0);
-    if (start > new Date()) start.setUTCDate(start.getUTCDate() - 1);
+    if (start > now) start.setUTCDate(start.getUTCDate() - 1);
     start.setUTCDate(start.getUTCDate() - ((start.getUTCDay() - (config.competitionStartDay || 0) + 7) % 7));
-    return new Date(start.getTime() + COMP_END_DAYS * 864e5).toISOString().slice(0, 10);
+    const closed = now.getTime() > start.getTime() + (config.competitionLengthHours || 0) * 36e5;
+    const from = closed ? start.getTime() + 7 * 864e5 : start.getTime();
+    return { end: new Date(from + COMP_END_DAYS * 864e5).toISOString().slice(0, 10), label: closed ? 'historyNext' : 'historyNow' };
   }
 
   function historyWeeks() {
-    const ends = new Set([currentCompEnd()]);
+    const ends = new Set([liveComp().end]);
     state.data.members.forEach(member => (member.history || []).forEach(item => ends.add(item.end)));
     return Array.from(ends).sort().reverse().slice(0, HISTORY_WEEKS);
   }
@@ -539,7 +542,7 @@
   function historyTable(members, weeks) {
     if (!weeks.length) return `<p class="muted">${esc(t('historyNone'))}</p>`;
     const shown = n => new Intl.NumberFormat('en-GB').format(n);
-    const current = currentCompEnd();
+    const live = liveComp();
     const cell = (member, end) => {
       const item = (member.history || []).find(entry => entry.end === end);
       if (!item) return `<td class="muted">–</td>`;
@@ -551,7 +554,7 @@
       <div class="history-wrap" tabindex="0" role="region" aria-label="${esc(t('historyCaption'))}">
         <table class="history-table">
           <caption class="sr-only">${esc(t('historyCaption'))}</caption>
-          <thead><tr><th scope="col">${esc(t('colFlorist'))}</th>${weeks.map(end => `<th scope="col">${esc(formatDate(end))}${end === current ? `<span class="history-now">${esc(t('historyNow'))}</span>` : ''}</th>`).join('')}</tr></thead>
+          <thead><tr><th scope="col">${esc(t('colFlorist'))}</th>${weeks.map(end => `<th scope="col">${esc(formatDate(end))}${end === live.end ? `<span class="history-now">${esc(t(live.label))}</span>` : ''}</th>`).join('')}</tr></thead>
           <tbody>${members.map(member => `<tr><th scope="row" translate="no">${esc(member.name)}</th>${weeks.map(end => cell(member, end)).join('')}</tr>`).join('')}</tbody>
         </table>
       </div>`;

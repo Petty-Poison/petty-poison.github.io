@@ -928,3 +928,7 @@ body.is-locked .header-tools { margin-left: auto; }
 .more-visitors > summary::-webkit-details-marker { display: none; }
 .more-visitors > summary::before { content: "▸ "; white-space: pre; }
 .more-visitors[open] > summary::before { content: "▾ "; }
+.view-switch { display: grid; grid-template-columns: 1fr 1fr; margin: 0 0 0.75rem; }
+.view-switch button[aria-pressed="true"] { border: 2px solid var(--highlight); background: var(--accent); color: #fff; font-weight: 700; box-shadow: 0 4px 14px -6px rgba(132, 82, 168, 0.8); }
+.member-cols.member-cols-one { grid-template-columns: 6.25rem; }
+.help-more { display: block; margin-top: 0.125rem; color: var(--muted); font-size: 0.875rem; }

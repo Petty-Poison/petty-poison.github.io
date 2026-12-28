@@ -15,7 +15,11 @@
     ['news', 'tabNews'],
     ['members', 'tabMembers']
   ];
-  const MEMBER_FILTERS = [['all', 'filterAll'], ['score', 'filterScore'], ['quests', 'filterQuests'], ['todo', 'filterTodo']];
+  const MEMBER_FILTERS = {
+    comp: [['all', 'filterEveryone'], ['todo', 'filterTodo'], ['score', 'filterScore'], ['quests', 'filterQuests']],
+    roster: [['active', 'filterActive'], ['all', 'filterAll']]
+  };
+  const MEMBER_VIEWS = [['comp', 'viewComp'], ['roster', 'viewRoster']];
   const VISITORS_SHOWN = 5;
   const FULL_QUESTS = (window.SITE_CONFIG && SITE_CONFIG.competitionQuests) || 24;
   const SAVED_FIELD = { score: { this: 'score', last: 'lastScore' }, quests: { this: 'quests', last: 'lastQuests' } };
@@ -50,7 +54,8 @@
     fixOpen: false,
     fixName: '',
     fixTo: '',
-    memberFilter: 'all',
+    memberView: 'comp',
+    memberFilter: { comp: 'all', roster: 'active' },
     sentPicks: new Map()
   };
 
@@ -474,13 +479,15 @@
 
   function filteredMembers() {
     const q = fold(state.memberQuery.trim());
+    const comp = state.memberView === 'comp';
     const tests = {
-      all: () => true,
+      all: member => !comp || member.active,
+      active: member => member.active,
       score: member => member.active && member.score === '' && !state.scorePicks.has(scoreKey('score', 'this', member.name)),
       quests: member => member.active && [member.quests, member.lastQuests].some(n => n !== '' && n !== undefined && n < FULL_QUESTS),
       todo: member => member.active && !member.done
     };
-    const test = tests[state.memberFilter] || tests.all;
+    const test = tests[state.memberFilter[state.memberView]] || tests.all;
     return state.data.members
       .filter(member => (!q || fold(member.name).includes(q)) && test(member))
       .sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
@@ -494,41 +501,53 @@
 
   function memberRows() {
     const members = filteredMembers();
-    if (!members.length) return `<p class="muted">${esc(t('membersNoMatch'))}</p>`;
+    const roster = state.memberView === 'roster';
+    if (!members.length) return `<p class="muted">${esc(t(roster && state.memberFilter.roster === 'all' ? 'membersNoMatch' : roster ? 'membersNoMatchFilter' : 'membersNoMatch'))}</p>`;
     const head = `
       <div class="member-head" aria-hidden="true">
         <span>${esc(t('colFlorist'))}</span>
-        <span class="member-cols"><span>${esc(t('colGem'))}</span><span>${esc(t('colActive'))}</span></span>
+        <span class="member-cols member-cols-one"><span>${esc(t(roster ? 'colActive' : 'colGem'))}</span></span>
       </div>`;
-    return `${head}<ul class="member-list">${members.map(member => {
-      const details = [
-        member.minimum !== '' ? t('minimumShort', { n: member.minimum }) : t('noMinimum'),
-        member.lastSynced ? t('synced', { date: formatDate(member.lastSynced) }) : t('neverSynced')
-      ];
-      const stale = ['Gem', 'Hero'].includes(member.status) && !member.done;
-      if (member.active && member.status && !stale && TEXT['status_' + member.status]) details.unshift(t('status_' + member.status));
-      if (member.pendingGem) details.push(t('gemPending'));
-      if (state.data.hasVisits) details.push(member.lastVisit ? t('seen', { date: formatDate(member.lastVisit) }) : t('neverSeen'));
-      const id = 'member-' + encodeURIComponent(member.name).replace(/[^a-zA-Z0-9]/g, '_');
-      const active = state.activePicks.has(member.name) ? state.activePicks.get(member.name) : member.active;
-      const changed = isChanged(member.name);
-      return `
-        <li class="member-row${member.active ? '' : ' is-inactive'}${changed ? ' is-changed' : ''}">
-          <div>
-            <strong translate="no">${esc(member.name)}</strong>${member.active ? '' : ` <span class="chip chip-neutral">${esc(t('inactiveTag'))}</span>`}
-            <p class="muted small">${esc(details.join(' · '))}</p>
-          </div>
-          <div class="member-cols">
-            <span class="member-gem">${
-              member.pendingGem ? `<button type="button" class="link-button" data-ungem="${esc(member.name)}" aria-label="${esc(t('undoGemLabel', { name: member.name }))}">${esc(t('undoGem'))}</button>`
-              : member.active && !member.done ? gemButton(member.name)
-              : member.active ? `<span class="muted small">${esc(t('gemDone'))}</span>` : ''
-            }</span>
-            <span class="member-active"><input type="checkbox" id="${id}" data-active="${esc(member.name)}"${active ? ' checked' : ''}><label class="sr-only" for="${id}">${esc(t('activeFor', { name: member.name }))}</label></span>
-          </div>
-          ${member.active && state.data.hasScores ? scoreFields(member) : ''}
-        </li>`;
-    }).join('')}</ul>`;
+    return `${head}<ul class="member-list">${members.map(member => roster ? rosterRow(member) : compRow(member)).join('')}</ul>`;
+  }
+
+  function rosterRow(member) {
+    const details = [
+      member.minimum !== '' ? t('minimumShort', { n: member.minimum }) : t('noMinimum'),
+      member.lastSynced ? t('synced', { date: formatDate(member.lastSynced) }) : t('neverSynced')
+    ];
+    if (state.data.hasVisits) details.push(member.lastVisit ? t('seen', { date: formatDate(member.lastVisit) }) : t('neverSeen'));
+    const id = 'member-' + encodeURIComponent(member.name).replace(/[^a-zA-Z0-9]/g, '_');
+    const active = state.activePicks.has(member.name) ? state.activePicks.get(member.name) : member.active;
+    return `
+      <li class="member-row${member.active ? '' : ' is-inactive'}${isChanged(member.name) ? ' is-changed' : ''}" data-row="${esc(member.name)}">
+        <div>
+          <strong translate="no">${esc(member.name)}</strong>${member.active ? '' : ` <span class="chip chip-neutral">${esc(t('inactiveTag'))}</span>`}
+          <p class="muted small">${esc(details.join(' · '))}</p>
+        </div>
+        <div class="member-cols member-cols-one">
+          <span class="member-active"><input type="checkbox" id="${id}" data-active="${esc(member.name)}"${active ? ' checked' : ''}><label class="sr-only" for="${id}">${esc(t('activeFor', { name: member.name }))}</label></span>
+        </div>
+      </li>`;
+  }
+
+  function compRow(member) {
+    const details = member.pendingGem ? [t('gemPending')] : [];
+    return `
+      <li class="member-row${isChanged(member.name) ? ' is-changed' : ''}" data-row="${esc(member.name)}">
+        <div>
+          <strong translate="no">${esc(member.name)}</strong>
+          ${details.length ? `<p class="muted small">${esc(details.join(' · '))}</p>` : ''}
+        </div>
+        <div class="member-cols member-cols-one">
+          <span class="member-gem">${
+            member.pendingGem ? `<button type="button" class="link-button" data-ungem="${esc(member.name)}" aria-label="${esc(t('undoGemLabel', { name: member.name }))}">${esc(t('undoGem'))}</button>`
+            : !member.done ? gemButton(member.name)
+            : `<span class="muted small">${esc(t('gemDone'))}</span>`
+          }</span>
+        </div>
+        ${state.data.hasScores ? scoreFields(member) : ''}
+      </li>`;
   }
 
   function scoreKey(field, week, name) {
@@ -549,12 +568,11 @@
     const id = `${field}-${week}-${slug(member.name)}`;
     const quests = field === 'quests';
     const label = quests ? 'questsLabel' : 'scoreThisLabel';
-    const quick = quests ? String(FULL_QUESTS) : '0';
     return `
       <span class="score-field">
         <label class="small" for="${id}">${esc(t(label))}</label>
         <input type="text" id="${id}" class="score-input${quests ? ' quests-input' : ''}" inputmode="numeric" pattern="[0-9]*" maxlength="${quests ? 2 : 8}" autocomplete="off" data-score="${week}" data-field="${field}" data-name="${esc(member.name)}" value="${esc(scoreValue(member, field, week))}">
-        <button type="button" class="button-secondary zero-button" data-quick="${quick}" data-week="${week}" data-field="${field}" data-name="${esc(member.name)}" aria-label="${esc(t(quests ? 'fullQuestsLabel' : 'zeroLabel', { name: member.name, n: FULL_QUESTS }))}">${quick}</button>
+        ${quests ? '' : `<button type="button" class="button-secondary zero-button" data-quick="0" data-week="${week}" data-field="${field}" data-name="${esc(member.name)}" aria-label="${esc(t('zeroLabel', { name: member.name }))}">0</button>`}
       </span>`;
   }
 
@@ -802,6 +820,23 @@
   }
 
   function membersPanel() {
+    const view = state.memberView;
+    return `
+      <div class="tabs view-switch" role="group" aria-label="${esc(t('viewLabel'))}">
+        ${MEMBER_VIEWS.map(([id, key]) => `<button type="button" data-view="${id}" aria-pressed="${view === id}">${esc(t(key))}</button>`).join('')}
+      </div>
+      ${view === 'roster' ? rosterCards() : `<p class="muted small">${esc(t('compIntro'))}</p>`}
+      <label class="field-label" for="member-search">${esc(t('membersSearch'))}</label>
+      <input type="search" id="member-search" autocomplete="off" spellcheck="false" value="${esc(state.memberQuery)}">
+      <div class="filter-row" role="group" aria-label="${esc(t('filterLabel'))}">
+        ${MEMBER_FILTERS[view].map(([id, key]) => `<button type="button" class="filter-chip" data-filter="${id}" aria-pressed="${state.memberFilter[view] === id}">${esc(t(key))}</button>`).join('')}
+      </div>
+      <p class="muted small" id="member-count">${esc(t('membersCount', { n: filteredMembers().length }))}</p>
+      <div id="member-rows">${memberRows()}</div>
+      <div id="save-bar">${saveBar()}</div>`;
+  }
+
+  function rosterCards() {
     return `
       ${leadershipCard()}
       ${accessCard()}
@@ -813,15 +848,7 @@
           <button type="submit" class="button-primary">${esc(t('membersAddButton'))}</button>
         </form>
       </details>
-      ${fixCard()}
-      <label class="field-label" for="member-search">${esc(t('membersSearch'))}</label>
-      <input type="search" id="member-search" autocomplete="off" spellcheck="false" value="${esc(state.memberQuery)}">
-      <div class="filter-row" role="group" aria-label="${esc(t('filterLabel'))}">
-        ${MEMBER_FILTERS.map(([id, key]) => `<button type="button" class="filter-chip" data-filter="${id}" aria-pressed="${state.memberFilter === id}">${esc(t(key))}</button>`).join('')}
-      </div>
-      <p class="muted small" id="member-count">${esc(t('membersCount', { n: filteredMembers().length }))}</p>
-      <div id="member-rows">${memberRows()}</div>
-      <div id="save-bar">${saveBar()}</div>`;
+      ${fixCard()}`;
   }
 
   function panel() {
@@ -1152,6 +1179,32 @@
       });
     }
 
+    const search = document.getElementById('member-search');
+    if (search) {
+      search.addEventListener('input', () => {
+        state.memberQuery = search.value;
+        refreshMembers();
+      });
+      main.querySelectorAll('[data-filter]').forEach(button => {
+        button.addEventListener('click', () => {
+          state.memberFilter[state.memberView] = button.dataset.filter;
+          main.querySelectorAll('[data-filter]').forEach(other => other.setAttribute('aria-pressed', String(other === button)));
+          refreshMembers();
+        });
+      });
+      main.querySelectorAll('[data-view]').forEach(button => {
+        button.addEventListener('click', () => {
+          if (state.memberView === button.dataset.view) return;
+          state.memberView = button.dataset.view;
+          render();
+          const current = main.querySelector(`[data-view="${state.memberView}"]`);
+          if (current) current.focus();
+        });
+      });
+      bindMemberToggles();
+      bindBar();
+    }
+
     const memberForm = document.getElementById('member-form');
     if (memberForm) {
       const name = document.getElementById('member-name');
@@ -1165,18 +1218,6 @@
           return;
         }
         run('addMember', { name: value }, () => { state.newMember = ''; });
-      });
-      const search = document.getElementById('member-search');
-      search.addEventListener('input', () => {
-        state.memberQuery = search.value;
-        refreshMembers();
-      });
-      main.querySelectorAll('[data-filter]').forEach(button => {
-        button.addEventListener('click', () => {
-          state.memberFilter = button.dataset.filter;
-          main.querySelectorAll('[data-filter]').forEach(other => other.setAttribute('aria-pressed', String(other === button)));
-          refreshMembers();
-        });
       });
       const addCard = document.getElementById('add-card');
       addCard.addEventListener('toggle', () => { state.addOpen = addCard.open; });
@@ -1209,8 +1250,6 @@
         if (!window.confirm(t('fixRemoveConfirm', { name: state.fixName }))) return;
         run('removeMember', { name: state.fixName }, () => { state.fixName = ''; state.fixTo = ''; });
       });
-      bindMemberToggles();
-      bindBar();
     }
   }
 
@@ -1236,8 +1275,7 @@
   }
 
   function syncRow(name) {
-    const row = Array.from(main.querySelectorAll('[data-active]')).find(box => box.dataset.active === name);
-    const item = row && row.closest('.member-row');
+    const item = Array.from(main.querySelectorAll('[data-row]')).find(row => row.dataset.row === name);
     if (item) {
       item.classList.toggle('is-changed', isChanged(name));
       const button = item.querySelector('[data-gem]');

@@ -16,9 +16,14 @@
       .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
   }
 
+  function stepItem(step) {
+    const [main, more] = Array.isArray(step) ? step : [step];
+    return `<li>${rich(main)}${more ? `<span class="help-more">${rich(more)}</span>` : ''}</li>`;
+  }
+
   function section(item) {
     const steps = item.steps && item.steps.length
-      ? `<ol class="help-steps">${item.steps.map(step => `<li>${rich(step)}</li>`).join('')}</ol>`
+      ? `<ol class="help-steps">${item.steps.map(stepItem).join('')}</ol>`
       : '';
     const notes = item.notes && item.notes.length
       ? `<ul class="help-notes">${item.notes.map(note => `<li>${rich(note)}</li>`).join('')}</ul>`

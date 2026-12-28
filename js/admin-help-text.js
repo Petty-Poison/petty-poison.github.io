@@ -1,6 +1,6 @@
 window.ADMIN_HELP = {
   title: 'Admin guide',
-  intro: 'Quick steps for keeping the site up to date. The grey lines are extra detail you can skip.',
+  intro: 'Quick steps for keeping the site up to date.',
   back: '← Back to admin',
   contents: 'On this page',
   sections: [

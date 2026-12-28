@@ -44,6 +44,9 @@
     accessOpen: false,
     passwordDraft: null,
     addOpen: false,
+    fixOpen: false,
+    fixName: '',
+    fixTo: '',
     memberFilter: 'all',
     sentPicks: new Map()
   };
@@ -108,6 +111,7 @@
   function errorText(error) {
     return {
       busy: t('busy'),
+      sameName: t('fixSame'),
       memberScore: t('scoreInvalidAny'),
       setup: t('needSetup'),
       password: t('passwordInvalid'),
@@ -711,6 +715,31 @@
       </details>`;
   }
 
+  function fixCard() {
+    const names = state.data.members.map(member => member.name).sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }));
+    return `
+      <details class="card florist-group lead-card" id="fix-card"${state.fixOpen ? ' open' : ''}>
+        <summary><h2>${esc(t('fixTitle'))}</h2></summary>
+        <p class="muted small">${esc(t('fixIntro'))}</p>
+        <label class="field-label" for="fix-name">${esc(t('fixWho'))}</label>
+        <select id="fix-name">
+          <option value="">${esc(t('namesChoose'))}</option>
+          ${names.map(name => `<option value="${esc(name)}"${name === state.fixName ? ' selected' : ''}>${esc(name)}</option>`).join('')}
+        </select>
+        <form class="site-form" id="rename-form" novalidate>
+          <label class="field-label" for="fix-to">${esc(t('fixNewName'))}</label>
+          <div class="lead-also">
+            <input type="text" id="fix-to" maxlength="40" autocomplete="off" spellcheck="false" value="${esc(state.fixTo)}">
+            <button type="submit" class="button-secondary">${esc(t('fixRename'))}</button>
+          </div>
+        </form>
+        <div class="fix-remove">
+          <button type="button" class="button-secondary button-danger" id="fix-remove">${esc(t('fixRemove'))}</button>
+          <p class="muted small">${esc(t('fixRemoveHelp'))}</p>
+        </div>
+      </details>`;
+  }
+
   function accessCard() {
     const visitors = state.data.visitors || [];
     const password = state.passwordDraft !== null ? state.passwordDraft : state.data.sitePassword || '';
@@ -744,6 +773,7 @@
           <button type="submit" class="button-primary">${esc(t('membersAddButton'))}</button>
         </form>
       </details>
+      ${fixCard()}
       <label class="field-label" for="member-search">${esc(t('membersSearch'))}</label>
       <input type="search" id="member-search" autocomplete="off" spellcheck="false" value="${esc(state.memberQuery)}">
       <div class="filter-row" role="group" aria-label="${esc(t('filterLabel'))}">
@@ -1110,6 +1140,35 @@
       });
       const addCard = document.getElementById('add-card');
       addCard.addEventListener('toggle', () => { state.addOpen = addCard.open; });
+      const fixCardEl = document.getElementById('fix-card');
+      fixCardEl.addEventListener('toggle', () => { state.fixOpen = fixCardEl.open; });
+      const fixName = document.getElementById('fix-name');
+      const fixTo = document.getElementById('fix-to');
+      fixName.addEventListener('change', () => { state.fixName = fixName.value; });
+      fixTo.addEventListener('input', () => { state.fixTo = fixTo.value; });
+      const needName = () => {
+        if (state.fixName) return true;
+        state.notice = t('fixPickFirst');
+        render();
+        return false;
+      };
+      document.getElementById('rename-form').addEventListener('submit', event => {
+        event.preventDefault();
+        if (!needName()) return;
+        const to = fixTo.value.trim();
+        if (!to) {
+          state.notice = t('nameInvalid');
+          render();
+          return;
+        }
+        if (!window.confirm(t('fixRenameConfirm', { from: state.fixName, to }))) return;
+        run('renameMember', { from: state.fixName, to }, () => { state.fixName = ''; state.fixTo = ''; });
+      });
+      document.getElementById('fix-remove').addEventListener('click', () => {
+        if (!needName()) return;
+        if (!window.confirm(t('fixRemoveConfirm', { name: state.fixName }))) return;
+        run('removeMember', { name: state.fixName }, () => { state.fixName = ''; state.fixTo = ''; });
+      });
       bindMemberToggles();
       bindBar();
     }

@@ -905,3 +905,7 @@ body.is-locked.has-nav { padding-bottom: 2rem; }
 .filter-chip[aria-pressed="true"] { background: var(--accent); border-color: var(--highlight); color: #fff; }
 body.is-locked .brand { display: none; }
 body.is-locked .header-tools { margin-left: auto; }
+.fix-remove { margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid var(--line); }
+.fix-remove p { margin: 0.375rem 0 0; }
+.button-danger { border-color: #E58FA0; color: #FFD3DC; }
+:root[data-theme="light"] .button-danger { border-color: #B3263F; color: #8E1B30; }

@@ -948,7 +948,8 @@ body.is-locked .header-tools { margin-left: auto; }
 .history-table .history-pts { border-left: 1px solid var(--line); padding-left: 0.75rem; font-weight: 700; }
 .history-table thead .history-pts { font-weight: 600; }
 .history-table .history-pts, .history-table .history-q { width: 1%; }
-.history-table .history-q { padding-left: 0.5rem; padding-right: 0.75rem; color: var(--muted); }
+.history-table .history-q { padding-left: 0.5rem; padding-right: 0.75rem; color: var(--muted); text-align: center; }
 .history-short { display: inline-block; min-width: 1.75rem; padding: 0 0.25rem; border: 1.5px solid var(--focus); border-radius: 999px; color: var(--text); font-weight: 700; text-align: center; line-height: 1.35; }
 .history-now { display: block; font-size: 0.75rem; font-weight: 600; color: var(--link); }
+.history-pts .history-short { min-width: 0; margin-right: calc(-0.25rem - 1.5px); }
 .history-empty { color: var(--muted); font-weight: 400; }

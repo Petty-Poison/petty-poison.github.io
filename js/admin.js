@@ -26,6 +26,7 @@
   const MEMBER_VIEWS = [['comp', 'viewComp'], ['roster', 'viewRoster'], ['history', 'viewHistory']];
   const VISITORS_SHOWN = 5;
   const FULL_QUESTS = (window.SITE_CONFIG && SITE_CONFIG.competitionQuests) || 24;
+  const MIN_POINTS = (window.SITE_CONFIG && SITE_CONFIG.competitionPoints) || 1200;
   const SAVED_FIELD = { score: { this: 'score', last: 'lastScore' }, quests: { this: 'quests', last: 'lastQuests' } };
 
   const state = {
@@ -136,7 +137,7 @@
       exists: t('nameExists'),
       rank: t('resultInvalid'),
       score: t('resultInvalid'),
-      date: t('resultInvalid'),
+      date: t('resultSunday'),
       guildRank: t('guildRankInvalid'),
       guildLevel: t('guildLevelInvalid')
     }[error] || t('failed');
@@ -330,9 +331,15 @@
       </form>`;
   }
 
-  function today() {
-    const now = new Date();
-    return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
+  function lastSunday() {
+    const day = new Date();
+    day.setDate(day.getDate() - day.getDay());
+    return [day.getFullYear(), String(day.getMonth() + 1).padStart(2, '0'), String(day.getDate()).padStart(2, '0')].join('-');
+  }
+
+  function isSunday(text) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text || '');
+    return Boolean(match) && new Date(Date.UTC(+match[1], +match[2] - 1, +match[3])).getUTCDay() === 0;
   }
 
   function guildCard() {
@@ -375,7 +382,8 @@
           </div>
         </div>
         <label class="field-label" for="result-date">${esc(t('resultDate'))}</label>
-        <input type="date" id="result-date" data-result="date" value="${esc(draft.date || today())}">
+        <input type="date" id="result-date" data-result="date" min="2024-01-07" step="7" max="${esc(lastSunday())}" value="${esc(draft.date || lastSunday())}" aria-describedby="result-date-help">
+        <p class="muted small" id="result-date-help">${esc(t('resultDateHelp'))}</p>
         <button type="submit" class="button-primary">${esc(t('resultSave'))}</button>
         ${results.length ? `
           <h3>${esc(t('resultRecent'))}</h3>
@@ -536,7 +544,7 @@
   }
 
   function isShort(member, weeks) {
-    return (member.history || []).some(item => weeks.includes(item.end) && item.quests !== '' && item.quests < FULL_QUESTS);
+    return (member.history || []).some(item => weeks.includes(item.end) && ((item.quests !== '' && item.quests < FULL_QUESTS) || (item.score !== '' && item.score < MIN_POINTS)));
   }
 
   function historyTable(members, weeks) {
@@ -545,7 +553,10 @@
     const live = liveComp();
     const cells = (member, end) => {
       const item = (member.history || []).find(entry => entry.end === end);
-      const score = item && item.score !== '' ? esc(shown(item.score)) : '<span class="history-empty">–</span>';
+      const low = item && item.score !== '' && item.score < MIN_POINTS;
+      const score = !item || item.score === '' ? '<span class="history-empty">–</span>'
+        : low ? `<span class="history-short">${esc(shown(item.score))}<span class="sr-only"> ${esc(t('historyShortLabel', { n: shown(MIN_POINTS) }))}</span></span>`
+        : esc(shown(item.score));
       if (!item || item.quests === '') return `<td class="history-pts">${score}</td><td class="history-q muted">–</td>`;
       const short = item.quests < FULL_QUESTS;
       return `<td class="history-pts">${score}</td><td class="history-q">${short ? `<span class="history-short">${esc(String(item.quests))}<span class="sr-only"> ${esc(t('historyShortLabel', { n: FULL_QUESTS }))}</span></span>` : esc(String(item.quests))}</td>`;
@@ -1108,11 +1119,16 @@
       });
       resultForm.addEventListener('submit', event => {
         event.preventDefault();
-        const draft = Object.assign({}, state.result, { date: state.result.date || today() });
+        const draft = Object.assign({}, state.result, { date: state.result.date || lastSunday() });
         const rank = Number(draft.rank);
         const score = Number(draft.score);
         if (!Number.isInteger(rank) || rank < 1 || !Number.isInteger(score) || score < 0 || String(draft.score).trim() === '') {
           state.notice = t('resultInvalid');
+          render();
+          return;
+        }
+        if (!isSunday(draft.date)) {
+          state.notice = t('resultSunday');
           render();
           return;
         }

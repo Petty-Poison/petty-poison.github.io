@@ -14,7 +14,7 @@
   let dataProblem = '';
   const LANGS = CONFIG.languages.map(item => item[0]);
   const PAGE = document.body.dataset.page;
-  const lock = { busy: false, error: '', value: '' };
+  const lock = { busy: false, error: '', value: '', name: '', names: null, namesLoading: false, namesFailed: false };
   const state = { lang: 'en', query: '', floristQuery: '', boardQuery: '', tab: 'keep', openGroups: { available: true }, closedRarity: {} };
 
   const NAV = [
@@ -80,11 +80,9 @@
   }
 
   function lockStep() {
-    if (!LOCKED) return '';
-    if (!access.p) return 'password';
-    if (!access.name) return 'name';
-    if (DATA && !activeNames().includes(access.name)) return 'name';
-    return '';
+    if (!LOCKED) return false;
+    if (!access.p || !access.name) return true;
+    return Boolean(DATA) && !activeNames().includes(access.name);
   }
 
   function dataUrl(extra) {
@@ -1138,17 +1136,19 @@
     return Boolean(a) && Boolean(b) && strip(a) === strip(b);
   }
 
-  function fetchData(password) {
+  function fetchData(password, who) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), CONFIG.dataTimeout);
+    const direct = password !== undefined;
     const extra = {};
-    if (password !== undefined) extra.p = password;
-    const logging = LOCKED && password === undefined && access.name && readSaved(VISIT_KEY) !== today();
+    if (direct) extra.p = password;
+    const name = direct ? who : access.name;
+    const logging = LOCKED && Boolean(name) && (direct || readSaved(VISIT_KEY) !== today());
     if (logging) {
-      extra.who = access.name;
+      extra.who = name;
       extra.lang = state.lang;
     }
-    const url = password !== undefined
+    const url = direct
       ? CONFIG.dataUrl + (CONFIG.dataUrl.includes('?') ? '&' : '?') + new URLSearchParams(extra).toString()
       : dataUrl(extra);
     return fetch(url, { signal: controller.signal, cache: 'no-store' })
@@ -1158,7 +1158,11 @@
       })
       .then(text => {
         const value = JSON.parse(text);
-        if (value && value.service === 'petty-poison' && value.error === 'locked') throw new Error('locked');
+        if (value && value.service === 'petty-poison' && value.error === 'locked') {
+          const error = new Error('locked');
+          error.names = Array.isArray(value.names) ? value.names.filter(item => typeof item === 'string') : null;
+          throw error;
+        }
         if (!isSiteData(value)) throw new Error('shape');
         if (logging) save(VISIT_KEY, today());
         return value;
@@ -1166,90 +1170,108 @@
       .finally(() => clearTimeout(timer));
   }
 
-  function lockCard(body) {
-    return `
-      <section class="card lock-card">
-        ${FLASK}
-        <h1 translate="no">Petty Poison</h1>
-        ${body}
-      </section>`;
+  function loadLockNames() {
+    lock.namesLoading = true;
+    lock.namesFailed = false;
+    fetch(CONFIG.dataUrl, { cache: 'no-store' })
+      .then(response => response.text())
+      .then(text => {
+        const value = JSON.parse(text);
+        if (value && value.error === 'locked' && Array.isArray(value.names)) {
+          lock.names = value.names.filter(item => typeof item === 'string').sort(byName);
+        } else if (isSiteData(value)) {
+          lock.names = value.florists.filter(item => item.status !== 'inactive').map(item => item.name).sort(byName);
+        } else {
+          throw new Error('shape');
+        }
+      })
+      .catch(() => { lock.namesFailed = true; })
+      .finally(() => {
+        lock.namesLoading = false;
+        render();
+      });
+  }
+
+  function lockNames() {
+    return DATA ? activeNames() : lock.names;
   }
 
   function renderLock(main) {
     document.body.classList.add('is-locked');
-    const step = lockStep();
-    if (step === 'name' && !DATA) {
-      renderWaiting(main);
-      return;
-    }
-    const error = `<p class="lock-error" id="lock-error" role="alert">${esc(lock.error)}</p>`;
-    if (step === 'password') {
-      main.innerHTML = lockCard(`
-        <p>${esc(t('lockIntro'))}</p>
+    const names = lockNames();
+    if (!names && !lock.namesLoading && !lock.namesFailed) loadLockNames();
+    if (!lock.value && access.p) lock.value = access.p;
+    const chosen = lock.name || access.name || readSaved('myName') || '';
+    const nameField = names
+      ? `<select id="lock-name">
+          <option value="">${esc(t('chooseName'))}</option>
+          ${names.map(name => `<option value="${esc(name)}"${name === chosen ? ' selected' : ''}>${esc(name)}</option>`).join('')}
+        </select>`
+      : lock.namesFailed
+        ? `<p class="lock-error" role="alert">${esc(t('dataFailed'))}</p><button type="button" class="button-secondary" id="lock-retry">${esc(t('tryAgain'))}</button>`
+        : `<select id="lock-name" disabled><option>${esc(t('dataLoading'))}</option></select>`;
+    main.innerHTML = `
+      <section class="card lock-card">
+        ${FLASK}
+        <h1 translate="no">Petty Poison</h1>
+        <p class="lock-intro">${esc(t('lockIntro'))}</p>
         <form id="lock-form" class="site-form" novalidate>
+          <label class="field-label" for="lock-name">${esc(t('yourName'))}</label>
+          ${nameField}
+          <p class="muted small">${esc(t('lockNotListed', { name: CONFIG.contactName }))}</p>
           <label class="field-label" for="lock-password">${esc(t('lockPassword'))}</label>
           <input type="text" id="lock-password" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" value="${esc(lock.value)}">
-          <button type="submit" class="button-primary"${lock.busy ? ' disabled' : ''}>${esc(t(lock.busy ? 'lockChecking' : 'lockNext'))}</button>
-          ${error}
-        </form>`);
-      const input = document.getElementById('lock-password');
-      document.getElementById('lock-form').addEventListener('submit', event => {
-        event.preventDefault();
-        const value = input.value.trim();
-        if (!value || lock.busy) return;
-        lock.value = value;
-        lock.busy = true;
-        lock.error = '';
-        render();
-        fetchData(value)
-          .then(fresh => {
-            access.p = value;
-            lock.value = '';
-            saveAccess();
-            DATA = fresh;
-            dataProblem = '';
-            save(DATA_KEY, JSON.stringify(fresh));
-            save(DATA_TIME_KEY, String(Date.now()));
-          })
-          .catch(error => {
-            lock.error = t(error && error.message === 'locked' ? 'lockWrong' : 'dataFailed');
-          })
-          .finally(() => {
-            lock.busy = false;
-            render();
-            const again = document.getElementById('lock-password') || document.getElementById('lock-name');
-            if (again) again.focus();
-          });
-      });
-      return;
-    }
-    const names = activeNames();
-    main.innerHTML = lockCard(`
-      <p>${esc(t('lockWho'))}</p>
-      <form id="lock-form" class="site-form" novalidate>
-        <label class="field-label" for="lock-name">${esc(t('yourName'))}</label>
-        <select id="lock-name">
-          <option value="">${esc(t('chooseName'))}</option>
-          ${names.map(name => `<option value="${esc(name)}"${name === access.name || name === readSaved('myName') ? ' selected' : ''}>${esc(name)}</option>`).join('')}
-        </select>
-        <p class="muted small">${esc(t('lockNotListed', { name: CONFIG.contactName }))}</p>
-        <button type="submit" class="button-primary">${esc(t('lockEnter'))}</button>
-        ${error}
-      </form>`);
+          <button type="submit" class="button-primary"${lock.busy || !names ? ' disabled' : ''}>${esc(t(lock.busy ? 'lockChecking' : 'lockEnter'))}</button>
+          <p class="lock-error" id="lock-error" role="alert">${esc(lock.error)}</p>
+        </form>
+      </section>`;
+    const retry = document.getElementById('lock-retry');
+    if (retry) retry.addEventListener('click', () => {
+      lock.namesFailed = false;
+      render();
+    });
+    const select = document.getElementById('lock-name');
+    const input = document.getElementById('lock-password');
+    if (select) select.addEventListener('change', () => { lock.name = select.value; });
+    input.addEventListener('input', () => { lock.value = input.value; });
     document.getElementById('lock-form').addEventListener('submit', event => {
       event.preventDefault();
-      const name = document.getElementById('lock-name').value;
-      if (!names.includes(name)) {
-        lock.error = t('lockPickName');
+      if (lock.busy || !names) return;
+      const name = select ? select.value : '';
+      const password = input.value.trim();
+      lock.name = name;
+      lock.value = password;
+      lock.error = !names.includes(name) ? t('lockPickName') : !password ? t('lockNeedPassword') : '';
+      if (lock.error) {
         render();
         return;
       }
-      access.name = name;
-      saveAccess();
-      save('myName', name);
-      lock.error = '';
+      lock.busy = true;
       render();
-      loadData();
+      fetchData(password, name)
+        .then(fresh => {
+          access.p = password;
+          access.name = name;
+          saveAccess();
+          save('myName', name);
+          DATA = fresh;
+          dataProblem = '';
+          save(DATA_KEY, JSON.stringify(fresh));
+          save(DATA_TIME_KEY, String(Date.now()));
+          lock.value = '';
+          lock.name = '';
+        })
+        .catch(error => {
+          const locked = error && error.message === 'locked';
+          if (locked && error.names) lock.names = error.names.slice().sort(byName);
+          lock.error = t(locked ? 'lockWrong' : 'dataFailed');
+        })
+        .finally(() => {
+          lock.busy = false;
+          render();
+          const again = document.getElementById('lock-password');
+          if (again && lock.error) again.focus();
+        });
     });
   }
 

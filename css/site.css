@@ -875,6 +875,8 @@ body.is-locked.has-nav { padding-bottom: 2rem; }
 .lock-card { max-width: 26rem; margin: 1.5rem auto 0; }
 .lock-card > .crest { display: block; width: 4rem; height: 4.35rem; margin: 0 auto 0.5rem; filter: drop-shadow(0 0 14px rgba(240, 182, 244, 0.35)); }
 .lock-card > h1 { text-align: center; margin-bottom: 0.5rem; }
+.lock-intro { text-align: center; margin-bottom: 1rem; }
+.lock-card .site-form > .muted.small { margin: 0.25rem 0 0; }
 .lock-error { margin: 0.75rem 0 0; font-weight: 700; color: var(--highlight); }
 .lock-error:empty { display: none; }
 .who-line { text-align: center; margin-top: 1rem; }
@@ -901,3 +903,5 @@ body.is-locked.has-nav { padding-bottom: 2rem; }
 .filter-row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.5rem 0 0.25rem; }
 .filter-chip { min-height: 2.5rem; padding: 0.25rem 0.875rem; border-radius: 999px; border: 1px solid var(--field-line); background: transparent; color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
 .filter-chip[aria-pressed="true"] { background: var(--accent); border-color: var(--highlight); color: #fff; }
+body.is-locked .brand { display: none; }
+body.is-locked .header-tools { margin-left: auto; }

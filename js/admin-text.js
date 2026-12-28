@@ -168,6 +168,7 @@ window.ADMIN_TEXT = {
   passwordRemoveConfirm: 'Remove the password? The site will open for anyone with the link.',
   visitorsTitle: 'Visited in the last 7 days',
   visitorsNone: 'No visits logged yet.',
+  visitorsMore: 'See {n} more',
   visitDays: '{n}× · last {date}',
   barLabel: 'Unsaved changes',
   barGem: '💎 {n} to mark',

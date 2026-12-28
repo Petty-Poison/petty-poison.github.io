@@ -924,3 +924,7 @@ body.is-locked .header-tools { margin-left: auto; }
 .score-week { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.375rem 1rem; }
 .score-week-label { color: var(--muted); font-weight: 700; flex-basis: 100%; }
 .member-score .quests-input { width: 3.5rem; }
+.more-visitors > summary { cursor: pointer; color: var(--muted); min-height: 2.75rem; display: flex; align-items: center; list-style: none; }
+.more-visitors > summary::-webkit-details-marker { display: none; }
+.more-visitors > summary::before { content: "▸ "; white-space: pre; }
+.more-visitors[open] > summary::before { content: "▾ "; }

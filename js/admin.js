@@ -16,6 +16,7 @@
     ['members', 'tabMembers']
   ];
   const MEMBER_FILTERS = [['all', 'filterAll'], ['score', 'filterScore'], ['quests', 'filterQuests'], ['todo', 'filterTodo']];
+  const VISITORS_SHOWN = 5;
   const FULL_QUESTS = (window.SITE_CONFIG && SITE_CONFIG.competitionQuests) || 24;
   const SAVED_FIELD = { score: { this: 'score', last: 'lastScore' }, quests: { this: 'quests', last: 'lastQuests' } };
 
@@ -768,6 +769,17 @@
       </details>`;
   }
 
+  function visitorList(visitors) {
+    const row = item => `<li><span translate="no">${esc(item.name)}</span><span class="muted">${esc(t('visitDays', { n: item.visits, date: formatDate(item.last) }))}</span></li>`;
+    const first = visitors.slice(0, VISITORS_SHOWN);
+    const rest = visitors.slice(VISITORS_SHOWN);
+    return `<ul class="result-list">${first.map(row).join('')}</ul>${rest.length ? `
+      <details class="more-visitors">
+        <summary class="small">${esc(t('visitorsMore', { n: rest.length }))}</summary>
+        <ul class="result-list">${rest.map(row).join('')}</ul>
+      </details>` : ''}`;
+  }
+
   function accessCard() {
     const visitors = state.data.visitors || [];
     const password = state.passwordDraft !== null ? state.passwordDraft : state.data.sitePassword || '';
@@ -784,7 +796,7 @@
         </form>
         <h3>${esc(t('visitorsTitle'))}</h3>
         ${!state.data.hasVisits ? `<p class="muted small">${esc(t('needSetup'))}</p>`
-          : visitors.length ? `<ul class="result-list">${visitors.map(item => `<li><span translate="no">${esc(item.name)}</span><span class="muted">${esc(t('visitDays', { n: item.visits, date: formatDate(item.last) }))}</span></li>`).join('')}</ul>`
+          : visitors.length ? visitorList(visitors)
           : `<p class="muted small">${esc(t('visitorsNone'))}</p>`}
       </details>`;
   }

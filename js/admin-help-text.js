@@ -95,7 +95,7 @@ window.ADMIN_HELP = {
       steps: [
         ['**Flowers tab:** set a flower to **Always Keep** or **Always Reroll**.', '**Normal** goes back to the usual rules.'],
         '**Guild leadership** (Members → Roster): roles shown on the Guild page.',
-        ['**Members → Past comps:** everyone’s last 6 comps side by side.', 'Score, then quests. **Under 24 quests** shows only people who fell short.'],
+        ['**Members → Past comps:** everyone’s last 6 comps side by side.', 'Points and quests for each comp. **Under 24 quests** shows only people who fell short.'],
         ['**Forget this device** (bottom of the admin page): signs you out of admin.', 'Use it on a shared phone or computer.']
       ]
     },

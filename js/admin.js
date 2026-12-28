@@ -543,19 +543,25 @@
     if (!weeks.length) return `<p class="muted">${esc(t('historyNone'))}</p>`;
     const shown = n => new Intl.NumberFormat('en-GB').format(n);
     const live = liveComp();
-    const cell = (member, end) => {
+    const cells = (member, end) => {
       const item = (member.history || []).find(entry => entry.end === end);
-      if (!item) return `<td class="muted">–</td>`;
-      const short = item.quests !== '' && item.quests < FULL_QUESTS;
-      const quests = item.quests === '' ? '' : `<span class="history-quests${short ? ' is-short' : ''}">${esc(t(short ? 'historyShortCell' : 'historyQuestsCell', { n: item.quests }))}</span>`;
-      return `<td><span class="history-score">${item.score === '' ? '–' : esc(shown(item.score))}</span>${quests}</td>`;
+      const score = item && item.score !== '' ? esc(shown(item.score)) : '<span class="history-empty">–</span>';
+      if (!item || item.quests === '') return `<td class="history-pts">${score}</td><td class="history-q muted">–</td>`;
+      const short = item.quests < FULL_QUESTS;
+      return `<td class="history-pts">${score}</td><td class="history-q">${short ? `<span class="history-short">${esc(String(item.quests))}<span class="sr-only"> ${esc(t('historyShortLabel', { n: FULL_QUESTS }))}</span></span>` : esc(String(item.quests))}</td>`;
     };
+    const dateHead = end => `<th scope="colgroup" colspan="2" class="history-date">${esc(formatDate(end))}${end === live.end ? `<span class="history-now">${esc(t(live.label))}</span>` : ''}</th>`;
+    const subHead = () => `<th scope="col" class="history-pts">${esc(t('historyPts'))}</th><th scope="col" class="history-q">${esc(t('historyQuests'))}</th>`;
     return `
       <div class="history-wrap" tabindex="0" role="region" aria-label="${esc(t('historyCaption'))}">
         <table class="history-table">
           <caption class="sr-only">${esc(t('historyCaption'))}</caption>
-          <thead><tr><th scope="col">${esc(t('colFlorist'))}</th>${weeks.map(end => `<th scope="col">${esc(formatDate(end))}${end === live.end ? `<span class="history-now">${esc(t(live.label))}</span>` : ''}</th>`).join('')}</tr></thead>
-          <tbody>${members.map(member => `<tr><th scope="row" translate="no">${esc(member.name)}</th>${weeks.map(end => cell(member, end)).join('')}</tr>`).join('')}</tbody>
+          ${weeks.map(() => '<colgroup span="2"></colgroup>').join('')}
+          <thead>
+            <tr><th scope="col" rowspan="2" class="history-name">${esc(t('colFlorist'))}</th>${weeks.map(dateHead).join('')}</tr>
+            <tr>${weeks.map(subHead).join('')}</tr>
+          </thead>
+          <tbody>${members.map(member => `<tr><th scope="row" class="history-name" translate="no">${esc(member.name)}</th>${weeks.map(end => cells(member, end)).join('')}</tr>`).join('')}</tbody>
         </table>
       </div>`;
   }

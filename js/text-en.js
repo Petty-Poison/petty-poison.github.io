@@ -135,6 +135,8 @@ window.SITE_TEXT.en = {
   notMe: 'Not you?',
   scoreAria: 'Comp score {n}, comp ending {date}',
   pastScores: 'Comp scores ({n})',
+  listFlorist: 'Florist',
+  listScore: 'Latest comp score',
   compOf: 'Comp ending {date}',
   loadingFlowers: 'Loading your flowers…',
   flowersFailed: 'Couldn’t load your flowers. Check your connection and try again.',

@@ -134,6 +134,8 @@ window.SITE_TEXT.id = {
   notMe: 'Bukan kamu?',
   scoreAria: 'Skor kompetisi {n}, kompetisi berakhir {date}',
   pastScores: 'Skor kompetisi ({n})',
+  listFlorist: 'Florist',
+  listScore: 'Skor kompetisi terakhir',
   compOf: 'Kompetisi berakhir {date}',
   loadingFlowers: 'Memuat bungamu…',
   flowersFailed: 'Gagal memuat bungamu. Periksa koneksimu lalu coba lagi.',

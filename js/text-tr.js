@@ -134,6 +134,8 @@ window.SITE_TEXT.tr = {
   notMe: 'Siz değil misiniz?',
   scoreAria: 'Yarışma puanı {n}, {date} tarihinde biten yarışma',
   pastScores: 'Yarışma puanları ({n})',
+  listFlorist: 'Çiçekçi',
+  listScore: 'Son yarışma puanı',
   compOf: '{date} tarihinde biten yarışma',
   loadingFlowers: 'Çiçekleriniz yükleniyor…',
   flowersFailed: 'Çiçekleriniz yüklenemedi. Bağlantınızı kontrol edip tekrar deneyin.',

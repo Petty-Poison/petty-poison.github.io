@@ -27,10 +27,12 @@ window.ADMIN_HELP = {
       intro: 'The comp closes Sunday. The new week starts **Tuesday 09:00 UTC** (4:00 AM US Eastern). Before then:',
       steps: [
         '**Enter comp scores.** On **Members**, tap the **Needs score** filter, type each person’s score, and tap **0** for anyone who didn’t take part. Tap **Save** in the bar at the bottom.',
+        '**Check quest counts.** Anyone marked Gem already has **24** in the **Quests** box. For someone who didn’t finish all 24, type how many they did (tap **24** to fill in a full set). The **Under 24 quests** filter lists everyone below 24.',
         '**Clear To Paste**, so last week’s commands don’t carry over.'
       ],
       notes: [
-        'Missed a score after the reset? Use **+ Last comp** (or **Edit**) on their row. It saves to the comp that just ended.'
+        'Missed a score or quest count after the reset? Use **+ Last comp** (or **Edit**) on their row. It saves to the comp that just ended.',
+        'Quest counts only show here on the admin page, not on the site.'
       ]
     },
     {
@@ -38,11 +40,12 @@ window.ADMIN_HELP = {
       title: 'Marking people done (Gem)',
       steps: [
         'On **Members**, tap **💎 Gem** for each person who finished. It changes to **✓ Picked**, and nothing is saved yet. Use the **Still to finish** filter to find people quickly.',
-        'Add their score in the **Score** box if you have it.',
+        'Add their score in the **Score** box if you have it. Their **Quests** box fills in **24** when you save.',
         'Tap **Save** in the bar at the bottom. Everyone is saved in one go.',
         'Go to **To Paste**, copy the `/mark` command into Discord, and tick **Sent**. Each command holds up to 8 names.'
       ],
       notes: [
+        'A /mark-view import that shows someone as Gem fills in 24 quests too. Neither one replaces a count you typed.',
         'Marked someone by mistake? Tap **Undo** on their row before the /mark command is sent.',
         '**Clear** in the bar drops picks you haven’t saved.'
       ]

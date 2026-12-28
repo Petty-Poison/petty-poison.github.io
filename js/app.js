@@ -663,6 +663,7 @@
       return `
         <details class="card florist-group" data-group="${id}"${open ? ' open' : ''}>
           <summary><h2>${esc(t(key))} <span class="muted small">(${list.length})</span></h2></summary>
+          ${list.some(florist => florist.scores && florist.scores.length) ? `<div class="florist-head" aria-hidden="true"><span>${esc(t('listFlorist'))}</span><span>🏆 ${esc(t('listScore'))}</span></div>` : ''}
           <ul class="florist-list">${list.map(floristRow).join('')}</ul>
         </details>`;
     }).join('');

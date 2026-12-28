@@ -15,7 +15,9 @@
     ['news', 'tabNews'],
     ['members', 'tabMembers']
   ];
-  const MEMBER_FILTERS = [['all', 'filterAll'], ['score', 'filterScore'], ['todo', 'filterTodo']];
+  const MEMBER_FILTERS = [['all', 'filterAll'], ['score', 'filterScore'], ['quests', 'filterQuests'], ['todo', 'filterTodo']];
+  const FULL_QUESTS = (window.SITE_CONFIG && SITE_CONFIG.competitionQuests) || 24;
+  const SAVED_FIELD = { score: { this: 'score', last: 'lastScore' }, quests: { this: 'quests', last: 'lastQuests' } };
 
   const state = {
     key: '',
@@ -113,6 +115,7 @@
       busy: t('busy'),
       sameName: t('fixSame'),
       memberScore: t('scoreInvalidAny'),
+      memberQuests: t('questsInvalidAny'),
       setup: t('needSetup'),
       password: t('passwordInvalid'),
       bad: t('outdated'),
@@ -472,7 +475,8 @@
     const q = fold(state.memberQuery.trim());
     const tests = {
       all: () => true,
-      score: member => member.active && member.score === '' && !state.scorePicks.has(scoreKey('this', member.name)),
+      score: member => member.active && member.score === '' && !state.scorePicks.has(scoreKey('score', 'this', member.name)),
+      quests: member => member.active && [member.quests, member.lastQuests].some(n => n !== '' && n !== undefined && n < FULL_QUESTS),
       todo: member => member.active && !member.done
     };
     const test = tests[state.memberFilter] || tests.all;
@@ -526,47 +530,66 @@
     }).join('')}</ul>`;
   }
 
-  function scoreKey(week, name) {
-    return week + '\n' + name;
+  function scoreKey(field, week, name) {
+    return field + '\n' + week + '\n' + name;
   }
 
-  function scoreValue(member, week) {
-    const key = scoreKey(week, member.name);
-    if (state.scorePicks.has(key)) return state.scorePicks.get(key);
-    const saved = week === 'this' ? member.score : member.lastScore;
+  function savedValue(member, field, week) {
+    const saved = member ? member[SAVED_FIELD[field][week]] : '';
     return saved === '' || saved === undefined ? '' : String(saved);
   }
 
-  function scoreInput(member, week) {
-    const id = `score-${week}-${slug(member.name)}`;
+  function scoreValue(member, field, week) {
+    const key = scoreKey(field, week, member.name);
+    return state.scorePicks.has(key) ? state.scorePicks.get(key) : savedValue(member, field, week);
+  }
+
+  function scoreInput(member, field, week) {
+    const id = `${field}-${week}-${slug(member.name)}`;
+    const quests = field === 'quests';
+    const label = quests ? 'questsLabel' : 'scoreThisLabel';
+    const quick = quests ? String(FULL_QUESTS) : '0';
     return `
       <span class="score-field">
-        <label class="small" for="${id}">${esc(t(week === 'this' ? 'scoreThisLabel' : 'scoreLastLabel'))}</label>
-        <input type="text" id="${id}" class="score-input" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off" data-score="${week}" data-name="${esc(member.name)}" value="${esc(scoreValue(member, week))}">
-        <button type="button" class="button-secondary zero-button" data-zero="${week}" data-name="${esc(member.name)}" aria-label="${esc(t('zeroLabel', { name: member.name }))}">0</button>
+        <label class="small" for="${id}">${esc(t(label))}</label>
+        <input type="text" id="${id}" class="score-input${quests ? ' quests-input' : ''}" inputmode="numeric" pattern="[0-9]*" maxlength="${quests ? 2 : 8}" autocomplete="off" data-score="${week}" data-field="${field}" data-name="${esc(member.name)}" value="${esc(scoreValue(member, field, week))}">
+        <button type="button" class="button-secondary zero-button" data-quick="${quick}" data-week="${week}" data-field="${field}" data-name="${esc(member.name)}" aria-label="${esc(t(quests ? 'fullQuestsLabel' : 'zeroLabel', { name: member.name, n: FULL_QUESTS }))}">${quick}</button>
       </span>`;
+  }
+
+  function weekFields(member, week) {
+    const heading = week === 'last' ? `<span class="score-week-label small" id="week-last-${slug(member.name)}">${esc(t('scoreLastLabel'))}</span>` : '';
+    const group = week === 'last' ? ` role="group" aria-labelledby="week-last-${slug(member.name)}"` : '';
+    return `<span class="score-week"${group}>${heading}${scoreInput(member, 'score', week)}${scoreInput(member, 'quests', week)}</span>`;
   }
 
   function scoreFields(member) {
     const shown = n => new Intl.NumberFormat('en-GB').format(n);
-    const lastOpen = state.lastOpen.has(member.name) || state.scorePicks.has(scoreKey('last', member.name));
-    const last = lastOpen ? scoreInput(member, 'last')
-      : `<span class="score-last small muted">${member.lastScore === '' ? '' : esc(t('lastComp', { n: shown(member.lastScore) })) + ' · '}<button type="button" class="link-button" data-addlast="${esc(member.name)}">${esc(t(member.lastScore === '' ? 'addLast' : 'editLast'))}</button></span>`;
-    return `<div class="member-score">${scoreInput(member, 'this')}${last}</div>`;
+    const lastOpen = state.lastOpen.has(member.name) || ['score', 'quests'].some(field => state.scorePicks.has(scoreKey(field, 'last', member.name)));
+    const hasLast = member.lastScore !== '' || (member.lastQuests !== '' && member.lastQuests !== undefined);
+    const summary = [];
+    if (member.lastScore !== '') summary.push(shown(member.lastScore));
+    if (member.lastQuests !== '' && member.lastQuests !== undefined) summary.push(t('questsCount', { n: member.lastQuests }));
+    const last = lastOpen ? weekFields(member, 'last')
+      : `<span class="score-last small muted">${summary.length ? esc(t('lastComp', { n: summary.join(' · ') })) + ' · ' : ''}<button type="button" class="link-button" data-addlast="${esc(member.name)}">${esc(t(hasLast ? 'editLast' : 'addLast'))}</button></span>`;
+    return `<div class="member-score">${weekFields(member, 'this')}${last}</div>`;
+  }
+
+  function pickedNames() {
+    return new Set(Array.from(state.scorePicks.keys(), key => key.split('\n').slice(1).join('\n')));
   }
 
   function isChanged(name) {
     return state.activePicks.has(name) || state.gemPicks.has(name) ||
-      state.scorePicks.has(scoreKey('this', name)) || state.scorePicks.has(scoreKey('last', name));
+      ['score', 'quests'].some(field => ['this', 'last'].some(week => state.scorePicks.has(scoreKey(field, week, name))));
   }
 
-  function setScorePick(week, name, value) {
+  function setScorePick(field, week, name, value) {
     const member = state.data.members.find(item => item.name === name);
     if (!member) return;
-    const saved = week === 'this' ? member.score : member.lastScore;
     const clean = value.trim();
-    if (clean === (saved === '' ? '' : String(saved))) state.scorePicks.delete(scoreKey(week, name));
-    else state.scorePicks.set(scoreKey(week, name), clean);
+    if (clean === savedValue(member, field, week)) state.scorePicks.delete(scoreKey(field, week, name));
+    else state.scorePicks.set(scoreKey(field, week, name), clean);
   }
 
   function gemButton(name) {
@@ -590,10 +613,9 @@
       if (!member || member.active === value) state.activePicks.delete(name);
     });
     state.scorePicks.forEach((value, key) => {
-      const [week, name] = key.split('\n');
+      const [field, week, name] = key.split('\n');
       const member = members.get(name);
-      const saved = member ? (week === 'this' ? member.score : member.lastScore) : '';
-      if (!member || value === (saved === '' ? '' : String(saved))) state.scorePicks.delete(key);
+      if (!member || value === savedValue(member, field, week)) state.scorePicks.delete(key);
     });
   }
 
@@ -606,7 +628,8 @@
     if (!count) return '';
     const parts = [];
     if (state.gemPicks.size) parts.push(t('barGem', { n: state.gemPicks.size }));
-    if (state.scorePicks.size) parts.push(state.scorePicks.size === 1 ? t('barScoreOne') : t('barScores', { n: state.scorePicks.size }));
+    const results = pickedNames().size;
+    if (results) parts.push(results === 1 ? t('barScoreOne') : t('barScores', { n: results }));
     if (state.activePicks.size) parts.push(state.activePicks.size === 1 ? t('barActiveOne') : t('barActive', { n: state.activePicks.size }));
     return `
       <div class="save-bar" role="region" aria-label="${esc(t('barLabel'))}">
@@ -642,13 +665,18 @@
     if (save) save.addEventListener('click', () => {
       const gem = Array.from(state.gemPicks);
       const active = Array.from(state.activePicks, ([name, value]) => ({ name, active: value }));
-      const scores = Array.from(state.scorePicks, ([key, value]) => {
-        const [week, name] = key.split('\n');
-        return { name, week, score: value };
+      const merged = new Map();
+      state.scorePicks.forEach((value, key) => {
+        const [field, week, name] = key.split('\n');
+        const id = week + '\n' + name;
+        if (!merged.has(id)) merged.set(id, { name, week });
+        merged.get(id)[field] = value;
       });
-      const bad = scores.find(item => item.score !== '' && !/^\d{1,8}$/.test(item.score));
-      if (bad) {
-        state.notice = t('scoreInvalid', { name: bad.name });
+      const scores = Array.from(merged.values());
+      const bad = scores.find(item => item.score !== undefined && item.score !== '' && !/^\d{1,8}$/.test(item.score));
+      const badQuests = scores.find(item => item.quests !== undefined && item.quests !== '' && !/^\d{1,2}$/.test(item.quests));
+      if (bad || badQuests) {
+        state.notice = bad ? t('scoreInvalid', { name: bad.name }) : t('questsInvalid', { name: badQuests.name });
         render();
         return;
       }
@@ -1240,16 +1268,16 @@
     main.querySelectorAll('[data-score]').forEach(input => {
       if (state.busy) input.disabled = true;
       input.addEventListener('input', () => {
-        setScorePick(input.dataset.score, input.dataset.name, input.value);
+        setScorePick(input.dataset.field, input.dataset.score, input.dataset.name, input.value);
         syncRow(input.dataset.name);
       });
     });
-    main.querySelectorAll('[data-zero]').forEach(button => {
+    main.querySelectorAll('[data-quick]').forEach(button => {
       if (state.busy) button.disabled = true;
       button.addEventListener('click', () => {
         const input = button.parentElement.querySelector('[data-score]');
-        input.value = '0';
-        setScorePick(button.dataset.zero, button.dataset.name, '0');
+        input.value = button.dataset.quick;
+        setScorePick(button.dataset.field, button.dataset.week, button.dataset.name, button.dataset.quick);
         syncRow(button.dataset.name);
       });
     });

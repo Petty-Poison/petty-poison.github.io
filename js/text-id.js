@@ -87,7 +87,7 @@ window.SITE_TEXT.id = {
   guildRank: 'Guild Rank {rank}',
   guildLevel: 'Level {n}',
   goalReroll: 'Reroll **di bawah {n} poin** + [[daftar Reroll]]',
-  goalAfter: 'Setelah tiap quest, **reroll quest sampah** yang muncul di tempatnya',
+  goalAfter: 'Setelah tiap quest, **reroll quest sampah**',
   allRequirements: 'Semua aturan →',
   toolsLabel: 'Alat guild',
   reqTitle: 'Aturan Guild',

@@ -111,7 +111,7 @@ window.SITE_TEXT.en = {
   guildRank: '{rank}-rank guild',
   guildLevel: 'Level {n}',
   goalReroll: 'Reroll **under {n} pts** + the [[Reroll list]]',
-  goalAfter: 'After each quest, **reroll trash** that lands in its spot',
+  goalAfter: 'After each quest, **reroll trash**',
   allRequirements: 'All requirements →',
   toolsLabel: 'Guild tools',
   autoTranslated: 'Automatic translation',

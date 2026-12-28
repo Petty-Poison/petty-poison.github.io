@@ -87,7 +87,7 @@ window.SITE_TEXT.tr = {
   guildRank: '{rank} sınıfı lonca',
   guildLevel: 'Seviye {n}',
   goalReroll: '**{n} puanın altını** ve [[Yenile listesini]] yenileyin',
-  goalAfter: 'Her görevden sonra, yerine gelen **çöp görevi yenileyin**',
+  goalAfter: 'Her görevden sonra **çöp görevi yenileyin**',
   allRequirements: 'Tüm kurallar →',
   toolsLabel: 'Lonca araçları',
   reqTitle: 'Lonca Kuralları',

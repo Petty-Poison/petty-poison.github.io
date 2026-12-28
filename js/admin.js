@@ -1270,6 +1270,7 @@
 
   document.title = `${t('title')} · Petty Poison`;
   document.getElementById('view-site').textContent = t('viewSite');
+  document.getElementById('help-link').textContent = t('helpLink');
   state.key = takeKey();
   state.sentPicks = readSentPicks();
   if (!TABS.some(([id]) => id === state.tab)) state.tab = 'inbox';

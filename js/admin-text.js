@@ -108,6 +108,7 @@ window.ADMIN_TEXT = {
   fixSame: 'The old and new names are the same.',
   fixRenameConfirm: 'Rename {from} to {to}? Their flowers, updates and scores move to the new name. If {to} is already on the list, the two are combined.',
   fixRemoveConfirm: 'Remove {name} from the guild?\n\nThis deletes their flowers, unprocessed updates and comp scores. It can only be undone with the Sheet\'s version history.\n\nRemove them in Wallflowers too, or the next /mark-view adds them back.',
+  helpLink: 'Help',
   filterLabel: 'Show',
   filterAll: 'All',
   filterScore: 'Needs score',

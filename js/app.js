@@ -593,17 +593,23 @@
     return byName(a.name, b.name);
   }
 
-  function scoreLine(florist) {
+  function latestScore(florist) {
     const scores = Array.isArray(florist.scores) ? florist.scores : [];
-    if (!scores.length) return '';
+    if (!scores.length) return null;
     const first = scores[0];
-    return first.current
-      ? t('scoreThis', { n: number(first.score) })
-      : t('scoreLast', { n: number(first.score), date: shortDate(first.end) });
+    const age = Date.now() - new Date(first.end + 'T23:59:59Z').getTime();
+    return { score: first.score, end: first.end, old: !first.current && age > 9 * 864e5 };
   }
 
-  function pastScores(florist) {
-    const scores = Array.isArray(florist.scores) ? florist.scores.slice(1) : [];
+  function scoreBadge(florist) {
+    const latest = latestScore(florist);
+    if (!latest) return '';
+    const label = t('scoreAria', { n: number(latest.score), date: shortDate(latest.end) });
+    return `<span class="florist-score" aria-label="${esc(label)}" title="${esc(label)}"><span aria-hidden="true">🏆 ${esc(number(latest.score))}${latest.old ? ` · ${esc(shortDate(latest.end))}` : ''}</span></span>`;
+  }
+
+  function compScores(florist) {
+    const scores = Array.isArray(florist.scores) ? florist.scores : [];
     if (!scores.length) return '';
     return `
       <details class="past-scores">
@@ -616,7 +622,6 @@
 
   function floristRow(florist) {
     const minimum = florist.minimum !== '' ? t('minimum', { n: florist.minimum }) : t('noMinimum');
-    const score = scoreLine(florist);
     const top = florist.top.length ? `
       <ol class="top-flowers">
         ${florist.top.map(flower => `
@@ -629,15 +634,12 @@
       <li>
         <details class="florist-row">
           <summary>
-            <span class="florist-main">
-              <span class="florist-name">${keep(florist.name)}</span>
-              ${score ? `<span class="florist-score small">${esc(score)}</span>` : ''}
-            </span>
-            <span class="muted small">${esc(t('flowerCount', { n: florist.flowerCount }))}</span>
+            <span class="florist-name">${keep(florist.name)}</span>
+            ${scoreBadge(florist)}
           </summary>
           <div class="florist-detail">
-            <p class="small muted">${esc(minimum)}</p>
-            ${pastScores(florist)}
+            <p class="small muted">${esc(t('flowerCount', { n: florist.flowerCount }))} · ${esc(minimum)}</p>
+            ${compScores(florist)}
             ${florist.top.length ? `<p class="small top-head"><strong>${esc(t('topFlowers'))}</strong>${florist.top.some(flower => flower.favorite) ? favoriteKey() : ''}</p>` : ''}
             ${top}
           </div>

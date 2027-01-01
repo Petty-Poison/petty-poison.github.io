@@ -25,7 +25,7 @@ window.ADMIN_HELP = {
       title: 'Before Tuesday’s reset',
       intro: 'The comp closes Sunday. The new week starts **Tuesday 09:00 UTC** (4 AM US Eastern).',
       steps: [
-        ['**Members → This comp** → **Needs score** → type each score.', 'Tap **0** for anyone who didn’t play.'],
+        ['**Members → This comp** → **Needs score** → type each score.', 'Needs score lists people marked done with no score yet. **Sort: Score** matches the order of the in-game ranking.'],
         ['Type the quest count for anyone who did fewer than 24.', 'Gem marks already have 24. **Under 24 quests** lists anyone below.'],
         'Tap **Save**.',
         'Clear **To Paste**.'

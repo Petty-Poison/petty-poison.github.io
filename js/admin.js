@@ -60,6 +60,7 @@
     fixName: '',
     fixTo: '',
     memberView: 'comp',
+    compSort: 'name',
     memberFilter: { comp: 'all', roster: 'active', history: 'all' },
     sentPicks: new Map()
   };
@@ -495,7 +496,7 @@
     const tests = {
       all: member => !comp || member.active,
       active: member => member.active,
-      score: member => member.active && member.score === '' && !state.scorePicks.has(scoreKey('score', 'this', member.name)),
+      score: member => member.active && (member.done || state.gemPicks.has(member.name)) && (member.score === '' || state.scorePicks.has(scoreKey('score', 'this', member.name))),
       quests: member => member.active && [member.quests, member.lastQuests].some(n => n !== '' && n !== undefined && n < FULL_QUESTS),
       todo: member => member.active && !member.done,
       short: member => member.active && isShort(member, historyWeeks())
@@ -503,12 +504,26 @@
     const test = tests[state.memberFilter[state.memberView]] || tests.all;
     return state.data.members
       .filter(member => (!q || fold(member.name).includes(q)) && test(member))
-      .sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
+      .sort(comp && state.compSort === 'score' ? byScore : byName);
+  }
+
+  function byName(a, b) {
+    return a.name.localeCompare(b.name, 'en', { sensitivity: 'base' });
+  }
+
+  function byScore(a, b) {
+    const value = member => (member.score === '' || member.score === undefined ? -1 : member.score);
+    return value(b) - value(a) || byName(a, b);
+  }
+
+  function memberCount() {
+    const n = filteredMembers().length;
+    return n === 1 ? t('membersCountOne') : t('membersCount', { n });
   }
 
   function refreshMembers() {
     document.getElementById('member-rows').innerHTML = memberRows();
-    document.getElementById('member-count').textContent = t('membersCount', { n: filteredMembers().length });
+    document.getElementById('member-count').textContent = memberCount();
     bindMemberToggles();
   }
 
@@ -897,7 +912,8 @@
       <div class="filter-row" role="group" aria-label="${esc(t('filterLabel'))}">
         ${MEMBER_FILTERS[view].map(([id, key]) => `<button type="button" class="filter-chip" data-filter="${id}" aria-pressed="${state.memberFilter[view] === id}">${esc(t(key))}</button>`).join('')}
       </div>
-      <p class="muted small" id="member-count">${esc(t('membersCount', { n: filteredMembers().length }))}</p>
+      ${view === 'comp' ? `<div class="filter-row sort-row" role="group" aria-label="${esc(t('sortLabel'))}"><span class="small muted">${esc(t('sortLabel'))}</span>${[['name', 'sortName'], ['score', 'sortScore']].map(([id, key]) => `<button type="button" class="filter-chip" data-sort="${id}" aria-pressed="${state.compSort === id}">${esc(t(key))}</button>`).join('')}</div>` : ''}
+      <p class="muted small" id="member-count">${esc(memberCount())}</p>
       <div id="member-rows">${memberRows()}</div>
       <div id="save-bar">${saveBar()}</div>`;
   }
@@ -1262,6 +1278,13 @@
         button.addEventListener('click', () => {
           state.memberFilter[state.memberView] = button.dataset.filter;
           main.querySelectorAll('[data-filter]').forEach(other => other.setAttribute('aria-pressed', String(other === button)));
+          refreshMembers();
+        });
+      });
+      main.querySelectorAll('[data-sort]').forEach(button => {
+        button.addEventListener('click', () => {
+          state.compSort = button.dataset.sort;
+          main.querySelectorAll('[data-sort]').forEach(other => other.setAttribute('aria-pressed', String(other === button)));
           refreshMembers();
         });
       });

@@ -953,3 +953,4 @@ body.is-locked .header-tools { margin-left: auto; }
 .history-now { display: block; font-size: 0.75rem; font-weight: 600; color: var(--link); }
 .history-pts .history-short { min-width: 0; margin-right: calc(-0.25rem - 1.5px); }
 .history-empty { color: var(--muted); font-weight: 400; }
+.sort-row { align-items: center; }
